@@ -35,29 +35,32 @@ html{scroll-behavior:smooth}body{background:#fff}h2{scroll-margin-top:20px;margi
 .table-responsive td,.table-responsive th{padding:.46rem .62rem}
 .small{font:.83rem/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#596778}
 .foot{padding-top:1rem;border-top:1px solid #e5e7eb}
-#references li{font-size:.91rem;overflow-wrap:anywhere} .toc-sticky>ul>li{margin-bottom:.17rem}
+#references li{font-size:.91rem;overflow-wrap:anywhere}
 @media(max-width:700px){.numbers{grid-template-columns:repeat(2,minmax(0,1fr))}.infoflow{grid-template-columns:repeat(2,minmax(0,1fr))}.layout-wrapper{padding:1rem}.research-article-header h1{font-size:1.75rem}}
-.figure-reading{margin:.8rem 0 2rem;padding:.25rem 1rem;border-left:3px solid #cbd5e1;background:#f8fafc}.figure-reading p{font-size:.95rem;line-height:1.72;margin:.6rem 0}.figure-reading strong{color:#243f65}</style>
+.figure-reading{margin:.8rem 0 2rem;padding:.25rem 1rem;border-left:3px solid #cbd5e1;background:#f8fafc}.figure-reading p{font-size:.95rem;line-height:1.72;margin:.6rem 0}.figure-reading strong{color:#243f65}
+.contents-launch{display:flex;justify-content:center;margin:0 0 2rem}
+.contents-open{display:inline-flex;align-items:center;gap:.55rem;padding:.65rem 1rem;border:1px solid #d9e2ec;border-radius:999px;background:#f8fafc;color:#243f65;box-shadow:0 2px 6px rgba(15,23,42,.05);font:600 .9rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.contents-open:hover{background:#eef4fb;border-color:#c6d5e8;transform:translateY(-1px)}
+.contents-open:focus-visible,.contents-close:focus-visible,.contents-list a:focus-visible{outline:3px solid rgba(37,99,235,.25);outline-offset:2px}
+.contents-count{padding-left:.45rem;border-left:1px solid #d3dce7;color:#64748b;font-size:.78rem;font-weight:500}
+.contents-dialog{box-sizing:border-box;width:min(740px,calc(100vw - 32px));max-height:min(82vh,760px);margin:auto;padding:0;overflow:auto;border:1px solid #dbe3ec;border-radius:18px;background:#fff;color:#1f2937;box-shadow:0 24px 80px rgba(15,23,42,.24)}
+.contents-dialog::backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(3px)}
+.contents-dialog-inner{padding:1.35rem}
+.contents-dialog-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1.1rem}
+.contents-dialog-kicker{margin:0 0 .2rem;color:#64748b;font:600 .72rem/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.contents-dialog-header h2{margin:.1rem 0 0;padding:0;border:0;font-size:1.5rem}
+.contents-close{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;padding:0;border:1px solid #e2e8f0;border-radius:50%;background:#f8fafc;color:#334155;font:1.35rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}
+.contents-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem .6rem;margin:0;padding:0;list-style:none;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.contents-list li{margin:0;min-width:0}
+.contents-list a{display:flex;align-items:center;min-height:42px;box-sizing:border-box;padding:.6rem .75rem;border:1px solid #e8edf3;border-radius:9px;color:#334155;text-decoration:none;font-size:.9rem;line-height:1.4;transition:background .15s,border-color .15s,color .15s}
+.contents-list a:hover,.contents-list a.active{background:#f1f6fd;border-color:#c7d7ec;color:#1e4777}
+.contents-list a.active{font-weight:650}
+@media(max-width:560px){.contents-dialog{width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}.contents-dialog-inner{padding:1rem}.contents-list{grid-template-columns:1fr;gap:.35rem}.contents-list a{min-height:40px}}
+@media(prefers-reduced-motion:reduce){.contents-open,.contents-list a{transition:none}}
+</style>
 </head>
 <body>
 <div class="layout-wrapper">
-<nav class="toc-sidebar" aria-label="Article contents"><div class="toc-sticky">
-<h3>Contents</h3><ul>
-<li><a href="#one-minute">In one minute</a></li>
-<li><a href="#setup">1. What we tested</a></li>
-<li><a href="#method">2. Why the old buckets failed</a></li>
-<li><a href="#scoreboard">3. The scoreboard</a></li>
-<li><a href="#two-problems">4. Two kinds of misses</a></li>
-<li><a href="#memory-stages">5. Where knowledge stopped</a></li>
-<li><a href="#why-writer">6. Why the memory writer missed it</a></li>
-<li><a href="#delivery">7. What showing memory changes</a></li>
-<li><a href="#application">8. When reading still fails</a></li>
-<li><a href="#examples">9. Real task examples</a></li>
-<li><a href="#passes">10. Where successes came from</a></li>
-<li><a href="#limits">11. Never-met investigation and limits</a></li>
-<li><a href="#conclusion">12. What we can conclude</a></li>
-<li><a href="#references">Sources &amp; graphs</a></li>
-</ul></div></nav>
 <main class="main-content">
 <header class="research-article-header">
 <p class="article-eyebrow">Research note · November 2026 · FrontierMemory audit</p>
@@ -65,6 +68,11 @@ html{scroll-behavior:smooth}body{background:#fff}h2{scroll-margin-top:20px;margi
 <p class="subtitle">We read the failures—not just the final scores—to find out where useful experience disappeared.</p>
 <div class="research-links"><a href="https://github.com/Vedant2100/frontiermemory-learning/blob/main/results/failure-analysis/REPORT.md">Technical report</a><a href="https://github.com/Vedant2100/frontiermemory-learning/blob/main/results/failure-analysis/READABLE.md">Markdown source</a><a href="https://github.com/Vedant2100/frontiermemory-learning">Data &amp; code</a></div>
 </header>
+<div class="contents-launch">
+<button id="openContents" class="contents-open" type="button" aria-haspopup="dialog" aria-controls="contentsDialog" aria-expanded="false">
+<span>Contents</span><span class="contents-count">14 sections</span>
+</button>
+</div>
 <section id="one-minute">
 <h2>The short version</h2>
 <p>Suppose an AI agent can learn from other agents' mistakes. We gave it about 750 records of earlier work, had it turn those records into notes, and handed those notes to an agent facing new tasks. You'd expect fewer repeated mistakes. <strong>But the agent barely completed any more tasks.</strong></p>
@@ -264,14 +272,52 @@ into task: No comparable generated-note diagnosis 28</title><text x="914.9" y="2
 </section>
 </main>
 </div>
+<dialog id="contentsDialog" class="contents-dialog" aria-labelledby="contentsTitle">
+<div class="contents-dialog-inner">
+<div class="contents-dialog-header">
+<div><p class="contents-dialog-kicker">Jump to a section</p><h2 id="contentsTitle">Contents</h2></div>
+<button class="contents-close" type="button" aria-label="Close contents">&times;</button>
+</div>
+<nav aria-label="Article contents">
+<ul class="contents-list">
+<li><a href="#one-minute">In one minute</a></li>
+<li><a href="#setup">1. What we tested</a></li>
+<li><a href="#method">2. Why the old buckets failed</a></li>
+<li><a href="#scoreboard">3. The scoreboard</a></li>
+<li><a href="#two-problems">4. Two kinds of misses</a></li>
+<li><a href="#memory-stages">5. Where knowledge stopped</a></li>
+<li><a href="#why-writer">6. Why the memory writer missed it</a></li>
+<li><a href="#delivery">7. What showing memory changes</a></li>
+<li><a href="#application">8. When reading still fails</a></li>
+<li><a href="#examples">9. Real task examples</a></li>
+<li><a href="#passes">10. Where successes came from</a></li>
+<li><a href="#limits">11. Never-met investigation and limits</a></li>
+<li><a href="#conclusion">12. What we can conclude</a></li>
+<li><a href="#references">Sources &amp; graphs</a></li>
+</ul>
+</nav>
+</div>
+</dialog>
 <button id="backToTop" class="back-to-top" aria-label="Back to top">↑ Top</button>
 <script>
 (function(){
 const button=document.getElementById('backToTop');
-const items=[...document.querySelectorAll('.toc-sticky a[href^="#"]')];
-window.addEventListener('scroll',()=>{button.classList.toggle('visible',window.scrollY>500);
-let active='';for(const el of document.querySelectorAll('main section[id]'))if(el.getBoundingClientRect().top<130)active=el.id;for(const a of items)a.classList.toggle('active',a.getAttribute('href')==='#'+active);},{passive:true});
+const contentsDialog=document.getElementById('contentsDialog');
+const contentsButton=document.getElementById('openContents');
+const items=[...contentsDialog.querySelectorAll('a[href^="#"]')];
+const updateActiveSection=()=>{
+let active='';
+for(const section of document.querySelectorAll('main section[id]'))if(section.getBoundingClientRect().top<130)active=section.id;
+for(const link of items)link.classList.toggle('active',link.getAttribute('href')==='#'+active);
+};
+contentsButton.addEventListener('click',()=>{contentsDialog.showModal();contentsButton.setAttribute('aria-expanded','true');});
+contentsDialog.addEventListener('close',()=>contentsButton.setAttribute('aria-expanded','false'));
+contentsDialog.querySelector('.contents-close').addEventListener('click',()=>contentsDialog.close());
+contentsDialog.addEventListener('click',event=>{if(event.target===contentsDialog)contentsDialog.close();});
+for(const link of items)link.addEventListener('click',()=>contentsDialog.close());
+window.addEventListener('scroll',()=>{button.classList.toggle('visible',window.scrollY>500);updateActiveSection();},{passive:true});
 button.addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
+updateActiveSection();
 })();
 </script>
 </body></html>
