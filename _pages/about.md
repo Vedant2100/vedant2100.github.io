@@ -39,8 +39,9 @@ redirect_from:
     <li class="entry">
       <p class="entry__when">Nov 2026, ongoing</p>
       <div class="entry__body">
-        <h3>StaleStream</h3>
-        <p>Can a small model trained with RL keep a bounded external memory correct across sessions, when facts go stale, arrive out of order, conflict between sources or use aliases? A controlled environment plus GRPO-trained memory writers on Qwen3 models, for CS 258. Results are being re-run with LoRA and three seeds on a fresh test split.</p>
+        <h3><a href="/stalestream-analysis/">StaleStream: memory that goes stale</a></h3>
+        <p>Can a small model trained with RL keep a 160-token memory correct across sessions when facts change, arrive out of order or come from an unreliable source? With Qwen3-1.7B writers and a frozen Qwen3-4B reader (3 seeds, 300 fresh episodes), GRPO beats a tuned prompt by +0.051 EM and DPO by +0.033 to +0.037, but GRPO is not significantly better than DPO. The gain is retention of stable facts, not conflict resolution: trained writers keep more stale values, and a stale-answer penalty only buys abstention. Course project for CS 258.</p>
+        <p class="entry__links"><a href="/stalestream-analysis/">Write-up</a></p>
       </div>
     </li>
     <li class="entry">
