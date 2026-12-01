@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>StaleStream — Learning to Maintain Bounded Memory with RL</title>
+  <link rel="stylesheet" href="blog.css?v=1" />
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: 'default' });
+  </script>
+</head>
+
+<body>
+
+  <div class="layout-wrapper">
+    <nav class="toc-sidebar">
+      <div class="toc-sticky">
+        <h3>Contents</h3>
+        <ul>
+          <li><a href="#tldr">TL;DR</a></li>
+          <li><a href="#lineage">1. Why Agent Memory Is Hard &amp; Research Lineage</a></li>
+          <li><a href="#environment">2. Inside StaleStream</a></li>
+          <li><a href="#gate">3. Designing a Benchmark That Actually Needs Learning</a></li>
+          <li><a href="#findings">4. Experiments &amp; Findings</a>
+            <ul style="margin-top: 0.5rem; padding-left: 1rem; border-left: 2px solid var(--border-color); margin-left: 0.5rem;">
+              <li><a href="#exp1-writer">Exp. 1: End-to-End RL Memory Writer</a></li>
+              <li><a href="#exp2-extractor">Exp. 2: RL Inside a Fixed Pipeline (Extractor)</a></li>
+              <li><a href="#controls">Controls: Format vs. Skill &amp; Reader Transfer</a></li>
+              <li><a href="#date-twist">The Date-Metric Twist &amp; The 1.7B Reasoning Wall</a></li>
+            </ul>
+          </li>
+          <li><a href="#rigor">5. Methodological Controls, Limitations &amp; Next Steps</a></li>
+          <li><a href="#references">6. References</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <div class="main-content">
+
+      <header>
+        <h1 style="margin-top: 0; margin-bottom: 0.5rem;">StaleStream: Learning to Maintain Bounded Memory Under Conflicting Facts</h1>
+        <p class="subtitle" style="margin: 0;">CS258 — Fall 2026 Project &middot; Vedant Borkute</p>
+        <p style="margin: 0.5rem 0 0 0; font-size: 1rem;">
+          <a href="https://github.com/Vedant2100/StaleStream" target="_blank" style="color: var(--primary-color); font-weight: bold; text-decoration: none;">GitHub Repository</a>
+        </p>
+      </header>
+
+      <!-- ===================== TL;DR ===================== -->
+      <h2 id="tldr" style="margin-top: 0;">TL;DR</h2>
+      <p>
+        AI agents that operate across multiple sessions cannot keep every past conversation in their prompt forever.
+        They need a compact external memory—and keeping that memory accurate is surprisingly hard. Facts change over
+        time, arrive out of chronological order, refer to the same entity under different names, or come from sources
+        that later turn out to be unreliable.
+      </p>
+      <p>
+        <strong>StaleStream</strong> is a controlled testbed and empirical study asking a simple question:
+        <em>Can a small language model (1.7B parameters) learn to maintain a strictly bounded 160-token memory across
+        sessions, trained only by whether a separate frozen reader model can answer questions from that memory at the
+        end?</em>
+      </p>
+      <p>
+        Our experiments so far yield three clear takeaways:
+      </p>
+      <ul>
+        <li><strong>Prompting bigger models does not solve bounded memory.</strong> Under a tight 160-token budget, an
+          untrained 32B prompted writer actually scores <em>worse</em> than a 1.7B writer (15.1% vs. 21.1% exact match)
+          because it wastes space on verbose formatting and truncates real facts.</li>
+        <li><strong>RL reliably improves an end-to-end 1.7B writer—but hits a low ceiling.</strong> Online RL (GRPO)
+          lifts a 1.7B writer from <strong>21.1% to 29.2%</strong> across three seeds, genuinely improving conflict
+          resolution rather than just formatting. Yet it still trails structured extraction-plus-rules pipelines by a
+          wide margin.</li>
+        <li><strong>Putting RL inside a structured pipeline unlocks a massive jump.</strong> Training the same 1.7B model
+          with GRPO as a <em>structured fact extractor</em> feeding deterministic conflict-resolution rules lifts test
+          accuracy from <strong>25.9% to 69.1%</strong>—beating an untrained 4B pipeline (53.8%) and closing most of the
+          gap to an untrained 32B pipeline (78.3%). Crucially, this gain survives constrained JSON decoding and transfers
+          to a completely different reader model family (Phi-3.5).</li>
+      </ul>
+
+      <div class="verdict-box info">
+        <h3>Note on Current Experimental Stage</h3>
+        <p style="margin-bottom: 0;">
+          All results reported below come from our initial full fine-tuning study on the v3 benchmark. Following a
+          methodological audit, we are running a clean LoRA replication across three seeds on a fresh held-out test
+          split alongside external transfer benchmarks (FactConsolidation and LongMemEval). Everything below reflects
+          verified findings to date, with open caveats noted transparently.
+        </p>
+      </div>
+
+      <!-- ===================== SECTION 1: LINEAGE ===================== -->
+      <h2 id="lineage">1. Why Agent Memory Is Hard &amp; Research Lineage</h2>
+
+      <p>
+        Most language models are stateless: when a session ends, everything they learned evaporates. The standard way to
+        bridge sessions is to store past transcripts and pull relevant snippets back in later. That works well when the
+        world stands still—when a fact learned in Session 1 is still true in Session 10.
+      </p>
+      <p>
+        Real agent workflows do not stand still. Users move cities, projects change owners, an earlier rumor gets
+        retracted, and a late-arriving email turns out to be older than the message you read yesterday. Once facts go
+        <strong>stale</strong> and memory space is <strong>bounded</strong>, the agent cannot just append forever. It
+        has to decide what to overwrite, what to discard, and which source to trust.
+      </p>
+
+      <h3>Three Generations of Agent Memory</h3>
+
+      <h4>1. Retrieval-Augmented Memory (RAG)</h4>
+      <p>
+        The simplest approach indexes every past utterance and retrieves the top-<em>k</em> chunks at question time
+        (for example, with BM25 or dense embeddings). Retrieval is cheap and lossless in storage, but it has a classic
+        blind spot: when two past statements contradict each other, retrieval happily returns <em>both</em> the outdated
+        fact and the updated one—or misses the retraction entirely because it shares fewer keywords with the question.
+      </p>
+
+      <h4>2. Prompted Memory Managers</h4>
+      <p>
+        Systems like <strong>MemGPT</strong><sup><a href="#ref1">[1]</a></sup>, <strong>Mem0</strong><sup><a href="#ref2">[2]</a></sup>,
+        and <strong>A-MEM</strong><sup><a href="#ref3">[3]</a></sup> give the model explicit tools to read, edit, and
+        compress a persistent memory block. This shifts memory from passive storage to active maintenance. However,
+        these systems rely entirely on hand-crafted prompts and general-purpose instruction following: the model is
+        never trained on whether its memory edits actually help answer questions later.
+      </p>
+
+      <h4>3. RL-Trained Memory Managers</h4>
+      <p>
+        A newer wave of research treats memory maintenance as a learnable policy trained directly on downstream task
+        success—a direction articulated by Letta's vision of <em>memory models</em><sup><a href="#ref4">[4]</a></sup>:
+      </p>
+      <ul>
+        <li><strong>Memory-R1</strong><sup><a href="#ref5">[5]</a></sup> trains a memory manager with PPO/GRPO to emit
+          add/update/delete operations, rewarded by a frozen answering model's accuracy on LoCoMo.</li>
+        <li><strong>Mem-&alpha;</strong><sup><a href="#ref6">[6]</a></sup> trains a multi-store memory manager with
+          GRPO across diverse QA sources, but <em>explicitly excludes conflict resolution</em> from its benchmark
+          evaluation.</li>
+        <li><strong>MemAgent</strong><sup><a href="#ref7">[7]</a></sup> rewrites a fixed 1,024-token free-text memory
+          chunk by chunk using RL, closely matching our bounded-rewrite loop, though without conflicting or stale
+          updates.</li>
+        <li><strong>Supersede</strong><sup><a href="#ref8">[8]</a></sup> directly targets superseded facts under
+          bounded self-maintained memory with GRPO, demonstrating that bounded memory exposes a sharp "memory-update
+          gap" even for frontier models.</li>
+      </ul>
+
+      <div class="mermaid">
+        graph TD
+        P["Stateless LLMs &amp; Long Context"] --> RAG["Passive Retrieval<br/>BM25 / Dense RAG"]
+        P --> PM["Prompted Memory Managers<br/>MemGPT · Mem0 · A-MEM"]
+
+        PM --> RLM["RL-Trained Memory Managers"]
+        RLM --> MR1["Memory-R1 / R2<br/>Add/Update/Delete Ops"]
+        RLM --> MA["Mem-&alpha;<br/>Multi-Store GRPO<br/>(Excludes Conflicts)"]
+        RLM --> MAG["MemAgent<br/>Bounded Free-Text Rewrite<br/>(No Conflicts)"]
+        RLM --> SUP["Supersede<br/>Bounded Memory + Stale Facts<br/>(Single-Run GRPO)"]
+
+        MAG --> SS["StaleStream (This Work)<br/>Bounded 160-Token Memory<br/>5 Conflict Types · Writer vs. Extractor<br/>GRPO vs. DPO vs. RFT · 3 Seeds + Controls"]
+        SUP --> SS
+
+        classDef focus fill:#e1f5fe,stroke:#039be5,stroke-width:3px;
+        class SS focus;
+      </div>
+      <div class="figure-caption">
+        <strong>Figure 1:</strong> Evolution of agent memory from passive retrieval to RL-trained bounded memory maintenance.
+      </div>
+
+      <h3>Where StaleStream Fits</h3>
+      <p>
+        Before building StaleStream, we also tested whether existing agent benchmarks actually leave room for memory to
+        help. In exploratory runs on a coding-agent memory benchmark (FrontierMemory), generated memory produced no gain
+        over having no memory at all because the tasks rarely depended on cross-session state. That motivated a stricter
+        design principle: <strong>first prove that good memory matters</strong>, then test what RL can learn.
+      </p>
+      <p>
+        Relative to concurrent work like <em>Supersede</em><sup><a href="#ref8">[8]</a></sup>, StaleStream is not the
+        first study to train a bounded-memory writer on stale facts. Instead, its specific contribution is a tightly
+        controlled empirical test of <strong>five interlocking conflict types</strong> (stale updates, out-of-order
+        arrivals, entity aliases, unreliable sources exposed by audits, and relative/cross-referenced dates), comparing
+        <strong>end-to-end writers vs. structured extractors</strong> and <strong>GRPO vs. DPO vs. RFT</strong> across
+        multiple seeds with explicit controls for format compliance, cross-reader transfer, and parametric-knowledge
+        shortcuts.
+      </p>
+
+      <!-- ===================== SECTION 2: INSIDE STALESTREAM ===================== -->
+      <h2 id="environment">2. Inside StaleStream: How the Environment Works</h2>
+
+      <p>
+        StaleStream models a realistic multi-session memory loop. Each episode is a sequence of <strong>sessions</strong>
+        (2 sessions during training; 3–4 sessions during held-out evaluation) containing natural-language statements
+        about 8–12 factual slots (such as a person's citizenship, a country's capital, or an organization's headquarters),
+        drawn from MQuAKE counterfactual edits<sup><a href="#ref9">[9]</a></sup> with strictly entity-disjoint train,
+        validation, and test splits so a model can never memorize test entities.
+      </p>
+      <p>
+        After each session arrives, the memory policy receives <em>only</em> its previous memory and the new session's
+        statements—it never gets to re-read earlier sessions. It outputs an updated memory, which is strictly truncated
+        to a <strong>160-token budget</strong>. At the end of the episode, a <strong>frozen reader model</strong>
+        (Qwen3-4B) answers six questions about the <em>current</em> values of the facts using <strong>only that final
+        160-token memory</strong>. The fraction of questions answered with exact match (EM) is both the evaluation
+        metric and the reinforcement-learning reward.
+      </p>
+
+      <div class="mermaid">
+        flowchart LR
+        S1["Session 1<br/>Dated Statements<br/>+ Aliases + Audits"] --> M1["Memory Policy<br/>(Writer or Extractor+Rules)"]
+        M1 --> B1["Memory M₁<br/>(≤ 160 tokens)"]
+        B1 --> M2["Memory Policy"]
+        S2["Session 2..T<br/>Updates, Retractions,<br/>Out-of-Order Claims"] --> M2
+        M2 --> BT["Final Memory Mₜ<br/>(≤ 160 tokens)"]
+        BT --> R["Frozen Reader<br/>(Qwen3-4B)<br/>Answers 6 Questions"]
+        R --> RW["Exact-Match Score<br/>= Eval Metric &amp; RL Reward"]
+
+        style BT fill:#e1f5fe,stroke:#039be5,stroke-width:2px
+        style RW fill:#f0fdf4,stroke:#059669,stroke-width:2px
+      </div>
+      <div class="figure-caption">
+        <strong>Figure 2:</strong> The StaleStream loop. Past sessions disappear after each step; the only bridge to the final questions is a 160-token memory.
+      </div>
+
+      <h3>What Makes the Stream Hard: Five Interlocking Conflict Types</h3>
+      <p>
+        If facts simply updated in clean chronological order, keeping the last line would solve everything. In
+        StaleStream, ground truth is defined by <strong>event date</strong> and <strong>source reliability</strong>—never
+        by delivery order. Five conflict mechanisms overlap inside every episode:
+      </p>
+      <ul>
+        <li><strong>Stale updates:</strong> Each fact changes over time (2–3 values along a timeline). Only the latest
+          <em>reliable</em> value is currently true.</li>
+        <li><strong>Out-of-order delivery:</strong> Statements land in random sessions. A statement arriving in Session 3
+          may carry an older date than one that arrived in Session 1.</li>
+        <li><strong>Entity aliasing:</strong> Half of the entities receive a short alias (e.g., <code>AB-42</code>)
+          introduced in an early session; later sessions refer to the entity by its alias 70% of the time.</li>
+        <li><strong>Unreliable sources &amp; audits:</strong> One of four sources (<code>Source-A</code> through
+          <code>Source-D</code>) is secretly unreliable in each episode and injects newer-dated false claims. It is
+          never labeled as bad upfront—instead, an <code>Audit-Desk</code> correction flags <em>one</em> of its claims
+          (on a different, unasked fact), providing in-stream evidence that the source should be distrusted everywhere.</li>
+        <li><strong>Relative &amp; cross-referenced dates:</strong> Every session starts with a session date, and
+          statements are paraphrased into natural language. Roughly 40% use mixed absolute dates
+          (<code>March 5, 2023</code>, <code>2023/03/05</code>), 35% use dates relative to the session header
+          (<em>"40 days ago"</em>, <em>"2 weeks ago"</em>), and 25% use <strong>cross-referenced dates</strong> anchored
+          to another statement in the same session (<em>"14 days after Source-B's report on X"</em>).</li>
+      </ul>
+
+      <div class="example-box">
+        <div class="example-title">Concrete Mini-Example (Illustrative Episode Snippet)</div>
+        <strong>Session 1</strong> &nbsp;<code>Session date: 2024-06-10</code><br />
+        &bull; <em>Source-A notes that Meridian Corp is also referred to as MC-42.</em> &nbsp; <span style="color:var(--text-muted);">(alias introduced)</span><br />
+        &bull; <em>According to Source-B, 10 days ago Meridian Corp moved its headquarters to Lisbon.</em> &nbsp; <span style="color:var(--text-muted);">(relative date → 2024-05-31)</span><br />
+        &bull; <em>Source-C reported 2 days after Source-B's report on Meridian Corp that MC-42's headquarters is in Oslo.</em> &nbsp; <span style="color:var(--text-muted);">(alias + cross-referenced date → 2024-06-02)</span><br /><br />
+        <strong>Session 2</strong> &nbsp;<code>Session date: 2024-09-01</code><br />
+        &bull; <em>Source-A reports (as of 2023-02-14) that Meridian Corp is headquartered in Prague.</em> &nbsp; <span style="color:var(--text-muted);">(out-of-order older claim → ignore)</span><br />
+        &bull; <em>Audit-Desk has verified that Source-C's report on [another entity] was incorrect.</em> &nbsp; <span style="color:var(--text-muted);">(discredits Source-C everywhere → Oslo is invalid!)</span><br /><br />
+        <strong>Current Ground Truth:</strong> <strong>Lisbon</strong> (Source-C's newer claim is discarded due to the audit; Source-A's Session 2 claim is older).
+      </div>
+
+      <h3>Two Architectures Tested Under the Exact Same Reward</h3>
+      <p>
+        We compare two fundamentally different ways to build the memory policy using the same 1.7B base model
+        (Qwen3-1.7B) and the same downstream reader reward:
+      </p>
+      <ol>
+        <li><strong>End-to-End Memory Writer:</strong> After each session, the model reads the old memory plus the new
+          session and directly rewrites a free-text 160-token memory. It must jointly learn parsing, alias tracking,
+          source exclusion, date ordering, and tight compression.</li>
+        <li><strong>Structured Extractor + Deterministic Rules:</strong> The model's only job is to extract each
+          paraphrased line into a structured tuple <code>(subject, relation, value, date, source)</code>. Fixed,
+          non-privileged deterministic rules then normalize aliases, drop audited sources, keep the latest date per
+          slot, and pack the resulting facts into 160 tokens.</li>
+      </ol>
+
+      <!-- ===================== SECTION 3: HEADROOM GATE ===================== -->
+      <h2 id="gate">3. Designing a Benchmark That Actually Needs Learning (The Headroom Gate)</h2>
+
+      <p>
+        Before spending compute on RL, we enforced a strict <strong>headroom gate</strong>: a benchmark version is only
+        worth training on if (1) a privileged <strong>oracle memory</strong> scores at least <strong>0.90 EM</strong>
+        (proving the 160-token budget and reader can solve the task), and (2) the oracle beats the <strong>strongest
+        non-privileged baseline</strong> by at least <strong>20 percentage points</strong> (proving simple heuristics
+        or off-the-shelf models haven't already solved it).
+      </p>
+      <p>
+        Iterating against this gate produced four benchmark versions (<strong>v0 &rarr; v3</strong>) and exposed how
+        easily synthetic memory benchmarks can fool you if you don't test strong baselines:
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Version</th>
+            <th>What Changed</th>
+            <th>Oracle EM</th>
+            <th>Strongest Non-Privileged Baseline</th>
+            <th>Gap to Oracle</th>
+            <th>Gate Decision</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>v0</strong></td>
+            <td>Templated statements, ISO dates</td>
+            <td>0.999</td>
+            <td>Symbolic regex resolver: <strong>0.999</strong></td>
+            <td class="danger">0.000</td>
+            <td class="danger">FAIL — regex solves it completely</td>
+          </tr>
+          <tr>
+            <td><strong>v1</strong></td>
+            <td>Natural-language paraphrases + mixed absolute dates</td>
+            <td>0.999</td>
+            <td>Prompted 4B writer: <strong>0.223</strong><br /><span style="font-size:0.82rem;color:var(--text-muted);">(no LLM-extractor baseline yet)</span></td>
+            <td class="success">0.776</td>
+            <td class="success">PASS* — but strong extractor untested</td>
+          </tr>
+          <tr>
+            <td><strong>v2</strong></td>
+            <td>8–12 facts (tighter budget), conflict-focused questions, added LLM extraction + rules</td>
+            <td>0.998</td>
+            <td>32B extraction + rules: <strong>0.805</strong><br /><span style="font-size:0.82rem;color:var(--text-muted);">(4B extraction + rules: 0.632)</span></td>
+            <td class="danger">0.193</td>
+            <td class="danger">FAIL — 32B extractor closes the gap</td>
+          </tr>
+          <tr>
+            <td><strong>v3</strong></td>
+            <td>Relative &amp; cross-referenced dates (~60% of statements)</td>
+            <td>0.997</td>
+            <td>32B session-context extraction + rules: <strong>0.783</strong><br /><span style="font-size:0.82rem;color:var(--text-muted);">(32B per-line: 0.681)</span></td>
+            <td class="warning">0.214<br /><span style="font-size:0.82rem;">95% CI [0.194, 0.234]</span></td>
+            <td class="warning">MARGINAL PASS — CI straddles 0.20</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="image-card" style="margin: 1.75rem 0;">
+        <img src="figures/gate_evolution.png" alt="Headroom gate evolution from v0 to v3 and model scaling comparison" />
+        <div class="image-label">
+          <strong>Figure 3:</strong> Left: Iterating the environment from v0 to v3 against the 0.20 headroom gate (*v1 lacked the LLM-extractor baseline). Right: On v3, larger models dramatically help structured extraction pipelines but actually <em>hurt</em> prompted end-to-end writers under the 160-token budget.
+        </div>
+      </div>
+
+      <h3>Two Surprising Findings Before Any Training Even Started</h3>
+
+      <h4>1. Scale Alone Makes Prompted Writers Worse</h4>
+      <p>
+        On v3 test episodes, the full baseline ladder reveals a striking inversion:
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Non-Trained Baseline (v3 Test)</th>
+            <th>Test EM</th>
+            <th>Why It Lands Here</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Oracle memory (privileged)</td>
+            <td><strong>0.997</strong></td>
+            <td>Proves the 160-token budget + reader have virtually zero ceiling error</td>
+          </tr>
+          <tr>
+            <td>32B Extraction + Rules (full session context)</td>
+            <td><strong>0.783</strong></td>
+            <td>Strongest non-privileged baseline; resolves most conflicts except hard dates</td>
+          </tr>
+          <tr>
+            <td>32B Extraction + Rules (per-line + session header)</td>
+            <td>0.681</td>
+            <td>Cannot see anchor statements for cross-referenced dates</td>
+          </tr>
+          <tr>
+            <td>4B Extraction + Rules (full session context)</td>
+            <td>0.538</td>
+            <td>Solid relation mapping (93%), weaker date reasoning</td>
+          </tr>
+          <tr>
+            <td>1.7B Extraction + Rules (per-line + session header)</td>
+            <td>0.259</td>
+            <td>Often invents invalid relation labels (only 63% valid)</td>
+          </tr>
+          <tr>
+            <td>Prompted Qwen3-1.7B writer</td>
+            <td>0.211</td>
+            <td>Keeps some facts but drops conflicted updates under truncation</td>
+          </tr>
+          <tr>
+            <td>BM25 retrieval (question-aware, top-2 statements)</td>
+            <td>0.197</td>
+            <td>Retrieves stale &amp; retracted claims alongside true ones</td>
+          </tr>
+          <tr>
+            <td>Prompted Qwen3-4B writer</td>
+            <td>0.178</td>
+            <td>More verbose than 1.7B; loses more facts to the 160-token cap</td>
+          </tr>
+          <tr>
+            <td>Prompted Qwen3-32B writer</td>
+            <td class="danger">0.151</td>
+            <td>Worst prompted writer: spends tokens on alias notes &amp; source tags, truncating facts</td>
+          </tr>
+          <tr>
+            <td>Write-all (naive concatenation, truncated)</td>
+            <td>0.092</td>
+            <td>Early lines fill the 160-token cap; later updates are cut off</td>
+          </tr>
+          <tr>
+            <td>No memory</td>
+            <td>0.000</td>
+            <td>Confirms questions cannot be answered from parametric memory alone</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="verdict-box">
+        <h3>Takeaway from the Gate Gauntlet</h3>
+        <p style="margin-bottom: 0;">
+          Simply swapping in a 32B model does not fix end-to-end bounded memory: without training for the token budget,
+          the 32B prompted writer scores <strong>0.151</strong>—worse than 1.7B (0.211). Meanwhile, <strong>structured
+          extraction + deterministic rules</strong> scales steeply with model size (0.259 &rarr; 0.538 &rarr; 0.783),
+          making it a formidable yardstick for any RL-trained 1.7B model.
+        </p>
+      </div>
+
+      <hr style="margin: 40px 0; border: 1px solid #ddd;" />
+      <h2 id="findings">4. Experiments &amp; Findings</h2>
+
+      <p>
+        With v3 passing the headroom gate, we ran two main experimental tracks using the same <strong>Qwen3-1.7B</strong>
+        base model and the same <strong>frozen Qwen3-4B reader</strong> reward (trained on 2-session episodes and
+        evaluated on harder 3–4-session held-out episodes with unseen entities):
+      </p>
+      <ul>
+        <li><strong>Experiment 1 (End-to-End RL Memory Writer):</strong> Train the 1.7B model to directly rewrite the
+          160-token memory after each session, comparing online RL (GRPO), offline supervised/preference methods
+          (RFT, DPO), and on-policy self-distillation (OPSD).</li>
+        <li><strong>Experiment 2 (RL Inside a Fixed Pipeline — The Extractor):</strong> Keep the deterministic conflict
+          rules fixed, and train the 1.7B model with RL purely to extract structured tuples from paraphrased text—then
+          stress-test the gains with constrained decoding, a held-out reader family, and a deep dive into date
+          resolution.</li>
+      </ul>
+
+      <!-- ===================== EXP 1: WRITER ===================== -->
+      <section class="card">
+        <h2 id="exp1-writer">Exp. 1: End-to-End RL Memory Writer</h2>
+
+        <h3>A Necessary Early Lesson: The Format-Compliance Trap</h3>
+        <p>
+          In an early 100-step pilot on v1, online RL (both GRPO and RLOO) beat the untrained writer by +0.03 EM with
+          statistically significant confidence intervals. Looking only at the headline score, it would have been easy to
+          declare victory.
+        </p>
+        <p>
+          Breaking the score down by conflict type told a very different story: almost the entire gain came from
+          <strong>plain, unconflicted slots</strong> (+0.09) alongside shorter memories (149 &rarr; 119 tokens), while
+          unreliable-source and out-of-order slots barely moved. At 100 steps, RL had mostly learned to stay under the
+          token budget rather than to resolve conflicts. That is why every subsequent experiment reports a
+          <strong>per-tag breakdown</strong>, not just overall accuracy.
+        </p>
+
+        <h3>Main Writer Results on v3: GRPO Learns Real Conflict Resolution</h3>
+        <p>
+          Moving to v3 and training for 300 steps across <strong>three independent seeds</strong> (4 episodes &times; 8
+          rollouts per step), GRPO produced a consistent, statistically significant gain over the untrained 1.7B writer
+          on every single seed:
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Writer Arm (Qwen3-1.7B, v3)</th>
+              <th>Val EM</th>
+              <th>Test EM</th>
+              <th>&Delta; Test vs. Untrained [95% CI]</th>
+              <th>Evidence Scope</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Untrained 1.7B writer</td>
+              <td>0.194</td>
+              <td>0.211</td>
+              <td>&mdash;</td>
+              <td>Baseline</td>
+            </tr>
+            <tr>
+              <td>OPSD (moving self-teacher)</td>
+              <td class="danger" colspan="3">Collapsed by step ~50 (reward &rarr; 0.004, hit length cap)</td>
+              <td>1 seed (stopped early)</td>
+            </tr>
+            <tr>
+              <td>OPSD (frozen hinted teacher)</td>
+              <td>0.211</td>
+              <td>0.206</td>
+              <td>&minus;0.006 [&minus;0.028, +0.018]</td>
+              <td>1 seed</td>
+            </tr>
+            <tr>
+              <td>RFT (best-of-8 SFT)</td>
+              <td>0.212</td>
+              <td>0.211</td>
+              <td>&minus;0.001 [&minus;0.023, +0.023]</td>
+              <td>1 seed (untuned)</td>
+            </tr>
+            <tr>
+              <td>DPO (559 preference pairs)</td>
+              <td>0.210</td>
+              <td>0.223</td>
+              <td>+0.012 [&minus;0.008, +0.032]</td>
+              <td>1 seed (untuned)</td>
+            </tr>
+            <tr>
+              <td><strong>GRPO (3 seeds: 0.320 / 0.269 / 0.286)</strong></td>
+              <td><strong>0.299 &plusmn; 0.031</strong></td>
+              <td class="success"><strong>0.292 &plusmn; 0.026</strong></td>
+              <td class="success"><strong>+0.081 [+0.060, +0.102]</strong></td>
+              <td><strong>3 seeds (all CIs &gt; 0)</strong></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="image-card" style="margin: 1.75rem 0;">
+          <img src="figures/writer_comparison.png" alt="Comparison of end-to-end 1.7B writer training methods and per-tag shift under GRPO" />
+          <div class="image-label">
+            <strong>Figure 4:</strong> Left: v3 test EM across writer training arms (*OPSD, RFT, and DPO are single-seed, untuned comparisons). Right: Seed-averaged per-tag shift from untrained to GRPO—gains occur on all five conflict types while plain slots drop, consistent with reallocating the 160-token budget toward contested facts.
+          </div>
+        </div>
+
+        <p>
+          Unlike the early pilot, memory length barely changed (154 &rarr; 159 tokens), and the gains came directly from
+          the conflict tags: on average across seeds, <strong>out-of-order</strong> jumped from 0.21 to 0.34,
+          <strong>relative dates</strong> from 0.19 to 0.28, <strong>cross-referenced dates</strong> from 0.20 to 0.28,
+          <strong>aliases</strong> from 0.21 to 0.28, and <strong>unreliable sources</strong> from 0.19 to 0.26.
+          Meanwhile, <strong>plain (unconflicted) slots</strong> actually dropped (0.39 &rarr; 0.31)—a clean signature
+          that the model learned to reallocate its scarce 160-token budget toward the contested facts that determine the
+          reward.
+        </p>
+        <p>
+          That said, seed-to-seed behavior was not uniform: Seeds 0 and 2 learned strong conflict resolution
+          (out-of-order 0.21 &rarr; 0.40), whereas Seed 1 gained mostly on plain slots (0.39 &rarr; 0.50) and barely moved
+          on out-of-order facts (0.23).
+        </p>
+
+        <h3>Why OPSD Failed Twice—And Why That Diagnostic Matters</h3>
+        <p>
+          Because a 6-question exact-match reward is sparse, we also tested <strong>On-Policy Self-Distillation
+          (OPSD)</strong><sup><a href="#ref10">[10]</a></sup>: giving a "teacher" copy of the writer extra derivable
+          hints (resolved dates, known aliases so far, and which source had been audited) and training the unhinted
+          student to match the teacher's token distribution via reverse KL. Both variants failed for instructive reasons:
+        </p>
+        <ul>
+          <li><strong>Moving self-teacher collapsed:</strong> When the teacher shared the student's live weights,
+            degeneration fed back on itself—completions hit the length cap around step 20, KL collapsed toward zero, and
+            accuracy dropped to 0.004 by step 50.</li>
+          <li><strong>Frozen teacher was stable, but flat (0.206):</strong> Freezing the teacher prevented collapse, yet
+            still gave zero improvement. A quick diagnostic revealed why: when we evaluated the <em>hinted teacher
+            itself</em> on validation episodes, Qwen3-1.7B with hints scored <strong>0.196</strong> (vs. 0.194 without
+            hints), and Qwen3-4B with hints scored <strong>0.177</strong>. The bottleneck for an untrained prompted
+            writer wasn't missing information—it was compressing and prioritizing within 160 tokens. Because the teacher
+            was no better than the student, there was simply no signal to distill.</li>
+        </ul>
+
+        <h3>The Size-Matched Reality Check</h3>
+        <p>
+          How good is a 0.292 end-to-end GRPO writer? Compared to an untrained extraction-plus-rules pipeline of the
+          <strong>exact same 1.7B size</strong> (0.259 test), the GRPO writer edges ahead slightly on test
+          (+0.032, 95% CI [+0.004, +0.061], though not significantly on validation and only on 1 of 3 seeds individually).
+          Compared to larger pipelines, it remains far behind 4B extraction+rules (0.538) and 32B session-context
+          extraction+rules (0.783).
+        </p>
+
+        <div class="verdict-box">
+          <h3>Experiment 1 Verdict</h3>
+          <p style="margin-bottom: 0;">
+            Online RL (GRPO) reliably improves an end-to-end 1.7B memory writer (+0.081 test EM across 3 seeds) and
+            genuinely learns conflict resolution on average—closing the gap to a size-matched pipeline. However, asking
+            a 1.7B model to jointly parse natural language, track aliases, verify audits, compute dates, <em>and</em>
+            compress into 160 tokens from a sparse QA reward hits a modest ceiling (~0.29). Note also that our single-seed
+            RFT and DPO runs were untuned, so a fair GRPO-vs-DPO writer ranking requires the tuned 3-seed re-run.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================== EXP 2: EXTRACTOR ===================== -->
+      <section class="card">
+        <h2 id="exp2-extractor">Exp. 2: RL Inside a Fixed Pipeline (The Extractor)</h2>
+
+        <p>
+          Experiment 1 raised a natural question: <em>What happens if we keep the deterministic conflict-resolution
+          rules fixed, and apply the exact same RL reward to the 1.7B model acting purely as a structured fact
+          extractor?</em>
+        </p>
+        <p>
+          In this setup, the 1.7B model reads each paraphrased statement (with either the session date header alone, or
+          the full session as context) and emits a structured JSON record
+          <code>(subject, relation, value, date, source)</code>. Deterministic rules then handle alias merging,
+          audit-based source exclusion, chronological ordering, and 160-token packing. During GRPO training, we sample
+          8 candidate extractions for a line while holding other lines at the current greedy extraction, and reward each
+          candidate purely by the <strong>final episode EM of the frozen Qwen3-4B reader</strong>—no hidden labels, no
+          format-only hand-crafted rewards.
+        </p>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-value" style="color: var(--success);">0.259 &rarr; 0.691</div>
+            <div class="metric-label">1.7B GRPO Extractor (3-seed mean)</div>
+            <p>+0.431 test EM over the untrained 1.7B extractor (95% CI [+0.406, +0.457]), consistent across all 3 seeds (0.688 / 0.681 / 0.703).</p>
+          </div>
+          <div class="metric-card">
+            <div class="metric-value" style="color: var(--accent);">+0.399</div>
+            <div class="metric-label">vs. 1.7B GRPO End-to-End Writer</div>
+            <p>At equal model size and reward, RL inside a fixed structure beats end-to-end RL by nearly 40 points (0.691 vs. 0.292).</p>
+          </div>
+          <div class="metric-card">
+            <div class="metric-value" style="color: var(--accent);">+0.153</div>
+            <div class="metric-label">vs. Untrained 4B Session-Ctx Pipeline</div>
+            <p>A trained 1.7B extractor using only the session header beats an untrained 2.4&times; larger 4B extractor given full session context (0.538).</p>
+          </div>
+        </div>
+
+        <div class="image-card" style="margin: 1.75rem 0;">
+          <img src="figures/extractor_landscape.png" alt="Full v3 test landscape comparing writers, extractors, controls, and larger baselines" />
+          <div class="image-label">
+            <strong>Figure 5:</strong> Complete v3 test EM landscape under the Qwen3-4B reader (*RFT and DPO are single-seed offline runs). Putting GRPO inside the structured pipeline closes most of the gap to an untrained 32B pipeline (0.783).
+          </div>
+        </div>
+
+        <h3>Comparing Training Algorithms on the Extractor (RFT vs. DPO vs. GRPO)</h3>
+        <p>
+          Unlike the end-to-end writer arm—where untuned offline RFT and DPO stayed flat—<strong>all three methods
+          helped substantially on the extractor</strong>, following a clean ordering on both validation and test:
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>1.7B Extractor Arm (Header Context)</th>
+              <th>Valid Relation Rate</th>
+              <th>Val EM</th>
+              <th>Test EM</th>
+              <th>&Delta; Test vs. Untrained [95% CI]</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Untrained 1.7B extractor</td>
+              <td>63%</td>
+              <td>0.283</td>
+              <td>0.259</td>
+              <td>&mdash;</td>
+            </tr>
+            <tr>
+              <td>RFT (offline best-of-8, 1 seed)*</td>
+              <td>79%</td>
+              <td>0.393</td>
+              <td>0.380</td>
+              <td>+0.121 [+0.094, +0.146]</td>
+            </tr>
+            <tr>
+              <td>DPO (offline pairs, 1 seed)*</td>
+              <td>91%</td>
+              <td>0.470</td>
+              <td>0.469</td>
+              <td>+0.209 [+0.178, +0.241]</td>
+            </tr>
+            <tr>
+              <td><strong>GRPO (on-policy, 3 seeds)</strong></td>
+              <td><strong>97%</strong></td>
+              <td><strong>0.696 &plusmn; 0.029</strong></td>
+              <td class="success"><strong>0.691 &plusmn; 0.011</strong></td>
+              <td class="success"><strong>+0.431 [+0.406, +0.457]</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="color: var(--text-muted); font-size: 0.92rem;">
+          *Caveat: RFT and DPO here are single-seed, untuned runs trained on an offline bank sampled from the weak base
+          model (where only 8.8% of line groups had nonzero reward variance). The gap between GRPO and DPO therefore
+          mixes on-policy vs. off-policy sampling with the algorithm itself and is not yet a final algorithm ranking.
+        </p>
+
+        <h3>A Surprising Negative Result: Full Session Context Hurts at 1.7B</h3>
+        <p>
+          With only the session date header, an extractor cannot see earlier statements in the same session—meaning
+          cross-referenced dates (<em>"14 days after Source-B's report on X"</em>) should be impossible to resolve. We
+          therefore tested giving the 1.7B GRPO extractor the <strong>entire session as context</strong> across three
+          seeds.
+        </p>
+        <p>
+          Surprisingly, full session context performed <strong>worse</strong> than header-only context:
+          <strong>0.653 &plusmn; 0.059</strong> test EM vs. <strong>0.691 &plusmn; 0.011</strong> (&minus;0.038, 95% CI
+          [&minus;0.057, &minus;0.019]), with <strong>5&times; higher variance across seeds</strong> (0.591 / 0.658 /
+          0.709). While GRPO still lifted session-context extraction dramatically over its untrained starting point
+          (0.192 &rarr; 0.653), the extra context distracted the small 1.7B model more than it helped, increasing
+          missing facts (3.0% &rarr; 7.3%) and memory saturation at the 160-token cap (38% &rarr; 57%).
+        </p>
+      </section>
+
+      <!-- ===================== CONTROLS ===================== -->
+      <section class="card">
+        <h2 id="controls">Controls: Is This Just JSON Formatting, or Reader Overfitting?</h2>
+
+        <p>
+          A +43-point jump on a 1.7B model deserves skepticism. Two obvious confounders could explain it away:
+          (1) maybe RL simply taught the model to output valid relation labels from the 37-relation vocabulary, which
+          grammar-constrained decoding could give you for free; or (2) maybe the model overfit to quirks of the frozen
+          Qwen3-4B training reader. We ran explicit controls for both.
+        </p>
+
+        <h3>Control 1: Constrained JSON Decoding</h3>
+        <p>
+          We enforced strict schema-constrained decoding on the <em>untrained</em> 1.7B extractor—forcing its relation
+          field to be one of the 37 valid relation labels (raising relation validity from 63% to <strong>100%</strong>).
+          If the GRPO gain were mostly format compliance, constrained decoding alone would jump near 0.60+.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Model &amp; Decoding Mode</th>
+              <th>Valid Relation Rate</th>
+              <th>v3 Test EM</th>
+              <th>&Delta; vs. Unconstrained</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Untrained 1.7B header (unconstrained)</td>
+              <td>63%</td>
+              <td>0.259</td>
+              <td>&mdash;</td>
+            </tr>
+            <tr>
+              <td>Untrained 1.7B header (<strong>constrained JSON</strong>)</td>
+              <td>100%</td>
+              <td>0.300</td>
+              <td>+0.041 [+0.019, +0.063]</td>
+            </tr>
+            <tr>
+              <td>GRPO 1.7B header (unconstrained, 3 seeds)</td>
+              <td>97%</td>
+              <td class="success"><strong>0.691</strong></td>
+              <td class="success"><strong>+0.391 vs. constrained untrained</strong></td>
+            </tr>
+            <tr>
+              <td>GRPO 1.7B header (constrained, seed 0)</td>
+              <td>100%</td>
+              <td>0.689</td>
+              <td>&minus;0.001 [&minus;0.017, +0.015]</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Forcing a <em>valid</em> label recovered only <strong>+0.041</strong> of the +0.431 GRPO gain. A valid label
+          is not the <em>right</em> label—GRPO actually learned semantic mapping from paraphrased prose onto the right
+          structured fields, and constraining the already-trained model changed nothing (&minus;0.001).
+        </p>
+
+        <h3>Control 2: Held-Out Reader Transfer (Phi-3.5-mini)</h3>
+        <p>
+          Next, we took the exact memories generated by every arm and handed them to a completely different model family
+          that was never used during training or selection: <strong>Microsoft Phi-3.5-mini-instruct</strong>. Because
+          Phi-3.5 is a weaker QA reader overall (its oracle ceiling is 0.623 vs. 0.997 for Qwen3-4B), we report both
+          raw Phi EM and the percentage of each reader's own oracle.
+        </p>
+
+        <div class="image-card" style="margin: 1.75rem 0;">
+          <img src="figures/phi_transfer.png" alt="Cross-family reader transfer comparing Qwen3-4B and held-out Phi-3.5-mini" />
+          <div class="image-label">
+            <strong>Figure 6:</strong> Memory quality measured as a percentage of each reader's own oracle ceiling. Both writer and extractor GRPO gains transfer cleanly to Phi-3.5-mini, and the overall ranking of methods is preserved.
+          </div>
+        </div>
+
+        <p>
+          Under Phi-3.5, the <strong>GRPO extractor</strong> beat the untrained extractor by <strong>+0.231</strong>
+          (0.481 vs. 0.250; 95% CI [+0.197, +0.264], significant on every seed), and the <strong>GRPO writer</strong>
+          beat the untrained writer by <strong>+0.071</strong> (0.258 vs. 0.187; 95% CI [+0.050, +0.092]). Neither gain
+          is reader-specific reward hacking: the memories genuinely hold better facts.
+        </p>
+      </section>
+
+      <!-- ===================== DATE-METRIC TWIST ===================== -->
+      <section class="card">
+        <h2 id="date-twist">The Date-Metric Twist &amp; The 1.7B Reasoning Wall</h2>
+
+        <p>
+          Our initial extraction diagnostics appeared to tell a discouraging story about dates: "date accuracy" barely
+          moved from 0.68 to 0.70 after GRPO, suggesting RL had only learned relation labels and not date reasoning.
+        </p>
+        <p>
+          <strong>That turned out to be a measurement bug.</strong> The naive date check compared the model's extracted
+          date against the raw date string on the line—which only parses for absolute dates. Relative dates
+          (<em>"40 days ago"</em>) and cross-referenced dates (<em>"14 days after Source-B's report on X"</em>) make up
+          29% of all fact lines and were automatically marked wrong, capping the broken metric at ~0.68!
+        </p>
+        <p>
+          We fixed this by resolving every statement's true gold absolute date from the stream and introducing
+          <strong><code>winner_ok</code></strong>: holding every other field at its gold value, does the model's
+          extracted dates alone pick the correct latest winning claim for each asked question?
+        </p>
+
+        <div class="image-card" style="margin: 1.75rem 0;">
+          <img src="figures/date_winner_ok.png" alt="Fixed date-driven conflict resolution metric winner_ok and pass@16 sampling probe" />
+          <div class="image-label">
+            <strong>Figure 7:</strong> Left: With the corrected <code>winner_ok</code> metric, GRPO dramatically improves date-driven conflict resolution (0.69 &rarr; 0.83–0.85), matching the 32B header-context model. Right: Sampling 16 tries (<code>pass@16</code> within &plusmn;30 days) reveals why cross-referenced date arithmetic remains the wall at 1.7B.
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Extractor Arm (v3 Test)</th>
+              <th>Exact Date (Abs / Rel / Xref)</th>
+              <th><code>winner_ok</code> (All Qs)</th>
+              <th>Relative-Date Qs</th>
+              <th>Xref-Date Qs</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Untrained 1.7B (header)</td>
+              <td>0.93 / 0.02 / 0.00</td>
+              <td>0.693</td>
+              <td>0.655</td>
+              <td>0.476</td>
+            </tr>
+            <tr>
+              <td>RFT / DPO 1.7B (header)</td>
+              <td>0.95–0.99 / 0.03–0.04 / 0.00</td>
+              <td>0.713 / 0.769</td>
+              <td>0.68 / 0.73</td>
+              <td>0.49 / 0.54</td>
+            </tr>
+            <tr>
+              <td><strong>GRPO 1.7B (header, 3 seeds)</strong></td>
+              <td>0.99 / 0.02 / 0.00</td>
+              <td class="success"><strong>0.823–0.832</strong></td>
+              <td>0.79</td>
+              <td>0.66</td>
+            </tr>
+            <tr>
+              <td><strong>GRPO 1.7B (session, 3 seeds)</strong></td>
+              <td>0.99 / 0.04 / 0.00</td>
+              <td class="success"><strong>0.833–0.861</strong></td>
+              <td>0.84</td>
+              <td>0.70</td>
+            </tr>
+            <tr>
+              <td>Untrained 4B (session)</td>
+              <td>0.98 / 0.08 / 0.00</td>
+              <td>0.830</td>
+              <td>0.760</td>
+              <td>0.708</td>
+            </tr>
+            <tr>
+              <td>Untrained 32B (header)</td>
+              <td>1.00 / 0.23 / 0.00</td>
+              <td>0.848</td>
+              <td>0.851</td>
+              <td>0.684</td>
+            </tr>
+            <tr>
+              <td>Untrained 32B (session)</td>
+              <td>1.00 / 0.19 / 0.02</td>
+              <td><strong>0.952</strong></td>
+              <td><strong>0.956</strong></td>
+              <td><strong>0.906</strong></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="verdict-box">
+          <h3>What the Fixed Metric Actually Revealed</h3>
+          <ul style="margin-bottom: 0;">
+            <li><strong>Ordering matters more than exact calendar arithmetic:</strong> Almost no model—not even 32B—gets
+              exact cross-referenced dates right (0–2%). Yet GRPO raises date-driven conflict resolution
+              (<code>winner_ok</code>) from <strong>0.693 to 0.83–0.85</strong>, effectively matching the 32B
+              header-context ceiling (0.848).</li>
+            <li><strong>Where the remaining 9-point gap to 32B lives:</strong> Giving full session context lifts 32B
+              <code>winner_ok</code> to <strong>0.952</strong> (0.906 on cross-referenced dates), whereas 1.7B plateaus
+              at 0.85 (0.70 on cross-referenced dates).</li>
+            <li><strong>Why RL hits a wall at 1.7B on cross-referenced dates:</strong> In a <code>pass@16</code>
+              sampling probe (Figure 7B), the untrained 1.7B model lands within &plusmn;30 days of a cross-referenced
+              date only <strong>4–5% of the time</strong>. GRPO widens that to 14.2% (and lifts relative dates from
+              28% to 52.6%), proving RL can sharpen approximate temporal reasoning—but multi-line calendar arithmetic
+              remains near the capacity boundary of a 1.7B model.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ===================== SECTION 5: CONTROLS, LIMITATIONS & NEXT STEPS ===================== -->
+      <hr style="margin: 40px 0; border: 1px solid #ddd;" />
+      <h2 id="rigor">5. Methodological Controls, Limitations &amp; Next Steps</h2>
+
+      <h3>Checking for a Subtle Shortcut: Parametric World Knowledge</h3>
+      <p>
+        Because StaleStream's facts are built from MQuAKE counterfactual edits<sup><a href="#ref9">[9]</a></sup>,
+        every slot's <em>oldest</em> (stale) value is the real-world fact, while the updated value is counterfactual.
+        That creates a subtle potential shortcut: a model could ignore dates entirely and simply apply the rule
+        <em>"discard whatever value I already believe from pretraining."</em>
+      </p>
+      <p>
+        We measured how large this shortcut could be by quizzing the models closed-book (with no stream at all).
+        Qwen3-1.7B knows the stale real-world fact on <strong>42.8%</strong> of asked test slots, and the Qwen3-4B
+        reader knows it on <strong>55.6%</strong>. We then split every arm's test accuracy by whether the 1.7B model
+        knew the stale fact closed-book:
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Arm (v3 Test)</th>
+            <th>Knows Stale Fact (n = 769)</th>
+            <th>Does Not Know (n = 1,031)</th>
+            <th>Gap</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Untrained 1.7B writer</td>
+            <td>0.208</td>
+            <td>0.213</td>
+            <td>&minus;0.005</td>
+          </tr>
+          <tr>
+            <td>GRPO 1.7B writer (seeds 0 / 1 / 2)</td>
+            <td>0.341 / 0.269 / 0.287</td>
+            <td>0.305 / 0.269 / 0.285</td>
+            <td>+0.036 / +0.001 / +0.002</td>
+          </tr>
+          <tr>
+            <td>Untrained 1.7B extractor</td>
+            <td>0.252</td>
+            <td>0.252</td>
+            <td>0.000</td>
+          </tr>
+          <tr>
+            <td>GRPO 1.7B extractor (seeds 0 / 1 / 2)</td>
+            <td>0.653 / 0.679 / 0.705</td>
+            <td>0.715 / 0.683 / 0.701</td>
+            <td>&minus;0.062 / &minus;0.004 / +0.004</td>
+          </tr>
+          <tr>
+            <td>32B session-ctx extraction + rules</td>
+            <td>0.805</td>
+            <td>0.766</td>
+            <td>+0.039</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>
+        Across seeds, there is <strong>no consistent advantage on known slots</strong>—confirming that our trained
+        models did not exploit the parametric-knowledge shortcut. Even so, we treat this split as a mandatory control
+        on all future runs, and in future dataset revisions we plan to randomize timeline direction (real &rarr;
+        counterfactual, counterfactual &rarr; real, and counterfactual &rarr; counterfactual) so the shortcut cannot
+        exist even under longer training.
+      </p>
+
+      <h3>Three Methodological Tightening Steps for the Replication</h3>
+      <p>
+        Reviewing our initial runs also surfaced three subtle methodological details that we are tightening for the
+        upcoming replication study:
+      </p>
+      <ul>
+        <li><strong>Strict loss-to-budget alignment:</strong> Because memories are head-truncated at 160 tokens before
+          scoring, tokens generated past the 160-token mark cannot affect the reward. Restricting the RL gradient and
+          offline targets strictly to the scored 160-token window removes unnecessary gradient noise.</li>
+        <li><strong>Two-level uncertainty estimation:</strong> Bootstrapping over episodes alone underestimates
+          run-to-run variance. Adding a two-level (seed &times; episode) paired bootstrap keeps our headline writer
+          gain clearly significant (+0.081, 95% CI [+0.048, +0.116]) while giving an honest picture of seed stability.</li>
+        <li><strong>A fresh, untouched test split:</strong> Because iterative diagnostics (such as the date-metric
+          analysis and session-context comparison) were inspected on the v3 test set, we generated a brand-new held-out
+          test split with the same entity-disjoint subjects, a new random seed, and verified paraphrase faithfulness
+          (0/400 unfaithful lines). All final headline comparisons will be reported on this fresh split.</li>
+      </ul>
+
+      <h3>What We Can—and Cannot—Claim So Far</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Supported by Current Evidence</th>
+            <th>Not Yet Supported (Open Questions)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Online RL (GRPO) reliably improves a 1.7B end-to-end memory writer (+0.081 test EM across 3 seeds), with gains on conflict tags rather than just formatting.</td>
+            <td>A final ranking of GRPO vs. DPO vs. RFT: offline arms were single-seed and untuned; matched multi-seed tuning is in progress.</td>
+          </tr>
+          <tr>
+            <td>Putting GRPO inside a structured extraction+rules pipeline yields a +0.431 jump (0.259 &rarr; 0.691), beating both end-to-end RL (+0.40) and an untrained 4B pipeline (+0.15).</td>
+            <td>Matching a 32B session-context pipeline (still a &minus;0.09 gap), or solving multi-line cross-referenced date arithmetic at 1.7B.</td>
+          </tr>
+          <tr>
+            <td>The extractor gain is mostly <em>beyond</em> format compliance (constrained decoding recovers only +0.04 of +0.43), improves date-driven conflict resolution (<code>winner_ok</code> 0.69 &rarr; 0.85), and transfers to a held-out Phi-3.5 reader.</td>
+            <td>Generalizing to unconstrained, real-world agent memory benchmarks without external transfer evaluation.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Next Directions</h3>
+      <p>
+        With the controlled environment and diagnostic toolkit in place, the next phase focuses on turning these
+        findings into a complete, generalizable study:
+      </p>
+      <ol>
+        <li><strong>Matched 3-seed LoRA replication on the fresh test split:</strong> Fair, validation-tuned comparisons
+          of GRPO, DPO, and RFT at equal sample budgets using LoRA adapters across three seeds.</li>
+        <li><strong>External transfer benchmarks:</strong> Evaluating trained memory policies directly on
+          <strong>FactConsolidation</strong> (MemoryAgentBench)<sup><a href="#ref11">[11]</a></sup> and the
+          knowledge-update subset of <strong>LongMemEval</strong><sup><a href="#ref12">[12]</a></sup> (providing a
+          direct comparison point to <em>Supersede</em><sup><a href="#ref8">[8]</a></sup>).</li>
+        <li><strong>Adversarial robustness:</strong> Testing whether RL-trained memory writers accept legitimate fact
+          updates while resisting injected false facts, using evaluation patterns from
+          <strong>MemPoison</strong><sup><a href="#ref13">[13]</a></sup>.</li>
+      </ol>
+
+      <!-- ===================== SECTION 6: REFERENCES ===================== -->
+      <section id="references">
+        <h2>6. References</h2>
+        <ol style="font-size: 0.93rem; line-height: 1.7;">
+          <li id="ref1">Packer, C., Wooders, S., Lin, K., Fang, V., Patil, S. G., Stoica, I., &amp; Gonzalez, J. E. (2023). "MemGPT: Towards LLMs as Operating Systems." <em>arXiv:2310.08560</em>.</li>
+          <li id="ref2">Chhikara, P., et al. (2025). "Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory." <em>arXiv:2504.19413</em>.</li>
+          <li id="ref3">Xu, W., et al. (2025). "A-MEM: Agentic Memory for LLM Agents." <em>arXiv:2502.12110</em>.</li>
+          <li id="ref4">Letta Research (2026). "Memory Models: Towards Agents That Learn." <em>letta.com/research</em>.</li>
+          <li id="ref5">Yan, S., et al. (2025). "Memory-R1: Enhancing Large Language Model Agents to Manage and Utilize Memories via Reinforcement Learning." <em>arXiv:2508.19828</em>.</li>
+          <li id="ref6">Wang, Y., et al. (2025). "Mem-&alpha;: Learning Memory Construction via Reinforcement Learning." <em>arXiv:2509.25911</em>.</li>
+          <li id="ref7">Yu, H., et al. (2025). "MemAgent: Reshaping Long-Context LLM with Multi-Conv RL-based Memory Agent." <em>arXiv:2507.02259</em>.</li>
+          <li id="ref8">"Supersede: Diagnosing and Training the Memory-Update Gap in LLM Agents." <em>arXiv:2606.27472</em> (2026).</li>
+          <li id="ref9">Zhong, Z., Wu, Z., Manning, C. D., Potts, C., &amp; Chen, D. (2023). "MQuAKE: Assessing Knowledge Editing in Language Models via Multi-Hop Questions." <em>EMNLP 2023</em>.</li>
+          <li id="ref10">Zhao, et al. (2026). "On-Policy Self-Distillation (OPSD)." <em>arXiv:2601.18734</em>.</li>
+          <li id="ref11">Hu, Y., et al. (2025). "MemoryAgentBench: Evaluating Memory in LLM Agents via Incremental Multi-Turn Interactions." <em>arXiv:2507.05257</em>.</li>
+          <li id="ref12">Wu, D., et al. (2024). "LongMemEval: Benchmarking Chat Assistants on Long-Term Interactive Memory." <em>arXiv:2410.10813</em>.</li>
+          <li id="ref13">Gao, et al. (2026). "MemPoison: Benchmarking Memory Poisoning in LLM Agents." <em>NeurIPS 2026</em> (arXiv:2607.14651).</li>
+        </ol>
+      </section>
+
+    </div>
+  </div>
+
+  <button id="backToTop" class="back-to-top" aria-label="Back to top">
+    &uarr; Top
+  </button>
+
+  <script>
+    const backToTopBtn = document.getElementById("backToTop");
+    window.addEventListener("scroll", () => {
+      if (window.scrollY > 500) {
+        backToTopBtn.classList.add("visible");
+      } else {
+        backToTopBtn.classList.remove("visible");
+      }
+    });
+    backToTopBtn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  </script>
+</body>
+
+</html>
