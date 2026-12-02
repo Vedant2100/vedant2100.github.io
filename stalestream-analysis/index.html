@@ -105,9 +105,10 @@
               <li><a href="#rigor">How the Numbers Were Checked</a></li>
             </ul>
           </li>
-          <li><a href="#now">5. What's Running Now</a></li>
-          <li><a href="#limitations">6. Limitations</a></li>
-          <li><a href="#references">7. References</a></li>
+          <li><a href="#lecture">5. Through the Lens of Lecture 7</a></li>
+          <li><a href="#now">6. What's Running Now</a></li>
+          <li><a href="#limitations">7. Limitations</a></li>
+          <li><a href="#references">8. References</a></li>
         </ul>
       </div>
     </nav>
@@ -215,7 +216,10 @@
       </ul>
       <p>The motivation was also personal. In earlier test runs on the FrontierMemory coding benchmark, generated memory
         gave no gain over no memory at all, largely because the tasks left memory little room to help. StaleStream was
-        built as a setting where good memory <em>has</em> to matter.</p>
+        built as a setting where good memory <em>has</em> to matter. Section 5 places the project in the vocabulary of
+        Stanford CS329Z's lecture on agent memory architectures<sup><a href="#ref14">[14]</a></sup>: which kind of memory
+        it is, which design pattern it trains, and how it scores against the lecture's checklist for memory
+        benchmarks.</p>
 
       <h2 id="environment">2. The Environment: StaleStream</h2>
 
@@ -1282,7 +1286,194 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
 
       </main>
 
-      <h2 id="now">5. What's Running Now</h2>
+      <h2 id="lecture">5. Through the Lens of Lecture 7</h2>
+      <p>CS329Z's Lecture 7, <em>Agent Memory Architectures</em><sup><a href="#ref14">[14]</a></sup>, organises the field
+        into memory types, three design questions, four architecture patterns, four properties of a good benchmark and
+        three open challenges. Each of these lines up with a specific part of StaleStream, and in several places the
+        results give an answer to a question the lecture leaves open.</p>
+
+      <h3>Which Kind of Memory Is This?</h3>
+      <p>The lecture uses the CoALA taxonomy<sup><a href="#ref15">[15]</a></sup>: <strong>working</strong> memory (the
+        context window), <strong>episodic</strong> (raw logs of what happened), <strong>semantic</strong> (facts about the
+        world and the user) and <strong>procedural</strong> (the skill of how to do things). It also splits memory into
+        <strong>parametric</strong> (in the weights) and <strong>context</strong> (put into the prompt).</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Lecture category</th>
+            <th>Where it appears in StaleStream</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Episodic</td>
+            <td>Each session's raw statements. They are shown once and then <strong>thrown away</strong>: no episodic store
+              survives.</td>
+          </tr>
+          <tr>
+            <td>Semantic (context)</td>
+            <td>The 160-token memory itself: the current value of each fact, carried in the prompt.</td>
+          </tr>
+          <tr>
+            <td>Working</td>
+            <td>The writer's prompt at each step: one session plus the previous memory. The reader's prompt: the final
+              memory plus eight questions.</td>
+          </tr>
+          <tr>
+            <td>Procedural (parametric)</td>
+            <td>What the training changes. GRPO and DPO do not store any facts in the weights; they store the
+              <em>skill</em> of turning episodes into semantic memory.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>So the whole project is one conversion, <strong>episodic → semantic under a fixed budget</strong>, and the thing
+        being learned is procedural. The lecture notes that parametric memory "can be fine-tuned to add more knowledge or
+        skills"; StaleStream is a test of the second half of that sentence, applied to memory management itself.</p>
+
+      <h3>What, When and How</h3>
+      <p>The lecture frames every memory system by three questions.</p>
+      <ul>
+        <li><strong>What is stored?</strong> Facts only: current values, aliases, which source to distrust. No procedures,
+          no conversation history.</li>
+        <li><strong>When is it written?</strong> Event-driven: once at the end of every session, always. The writer
+          cannot choose to skip a write or to look something up later.</li>
+        <li><strong>How is it stored?</strong> Not in any of the lecture's three systems (filesystem, database, knowledge
+          graph). The main writers keep a single free-text block. The operations writer of Exp. 4 is the nearest thing to
+          a database: a key-value table edited with <code>SET</code> and <code>DEL</code>.</li>
+      </ul>
+      <p>That last choice is deliberate. With no retrieval step, any failure is a <em>writing</em> failure. The lecture's
+        retrieval-based systems mix two questions, "was it stored?" and "was it found?". StaleStream removes the second.
+      </p>
+
+      <h3>The Four Architecture Patterns</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Lecture pattern</th>
+            <th>Examples in the lecture</th>
+            <th>StaleStream counterpart</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1. Learning procedures from experience</td>
+            <td>Voyager skill library, Agent Workflow Memory, skill files</td>
+            <td>Not used at run time. But training itself is this pattern moved into the weights: the writer learns a
+              procedure (what to keep, in what order) from thousands of rewarded attempts.</td>
+          </tr>
+          <tr>
+            <td>2. Tiered memory hierarchy</td>
+            <td>MemGPT (working context, recall, archival), MemoryOS</td>
+            <td>Only the top tier exists. The memory is MemGPT's "working context" with no archive behind it, so the
+              writer can never page an old fact back in.</td>
+          </tr>
+          <tr>
+            <td>3. Reflective consolidation</td>
+            <td>Reflexion, Generative Agents, sleep-time compute</td>
+            <td>Every session the writer rewrites the whole memory, which is consolidation by definition. Sleep-time
+              compute's goal, precomputing a summary that answers future questions within a token budget, is exactly the
+              writer's objective.</td>
+          </tr>
+          <tr>
+            <td>4. Memory maintenance</td>
+            <td>Mem0 (ADD / UPDATE / DELETE / NOOP), A-Mem</td>
+            <td>The core problem. Conflict slots are UPDATEs, stale values should be DELETEd, chatter is NOOP. The Exp. 4
+              operations writer is a trainable Mem0.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>Pattern 4 is where the results speak back to the lecture. Mem0<sup><a href="#ref16">[16]</a></sup> runs a
+        background workflow that detects conflicts and applies UPDATE or DELETE, with the decision made by a prompted
+        model. StaleStream asked whether <em>training</em> that decision on downstream accuracy makes it better. It did
+        not: the trained operations writer issued <strong>fewer</strong> updates (0.8–1.3 per session against 1.7
+        untrained), almost no deletes (0.02–0.09 against 0.33), and its memories held more stale values than the free-text
+        writer's. When the reward only sees final answers, the cheapest way to keep a fact alive is to never delete
+        anything. Maintenance has to be rewarded directly, or it is not learned.</p>
+      <p>Pattern 3 has a similar lesson. Sleep-time compute<sup><a href="#ref17">[17]</a></sup> is motivated by
+        precomputing within a fixed token budget, and the lecture flags the open question of deciding what is worth
+        processing before the future queries are known. Exp. 2 and Exp. 5 show what a reward-trained consolidator does
+        with that question: it learns <strong>priority</strong> (which correct values to put before the cut, 0.889–0.962
+        surviving against 0.803 untrained) but not <strong>correctness</strong> (precision stays at 0.55–0.59), and once
+        the budget is loose its advantage over the untrained writer disappears.</p>
+
+      <h3>Scoring StaleStream on the Lecture's Benchmark Checklist</h3>
+      <p>The lecture asks four things of a memory benchmark and rates LoCoMo, PersonaMem, LongMemEval-v2 and MemoryArena
+        against them. Here is the same scorecard, applied honestly to StaleStream:</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Property</th>
+            <th>Rating</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Realistic</strong>: the haystack and the queries reflect real use</td>
+            <td>🟨</td>
+            <td>Statements are synthetic, built from counterfactual edits and paraphrased. The failure modes (changes,
+              late arrivals, aliases, an unreliable source) are real ones, but the transfer results show what training
+              learned here does not carry to real dialogue (LongMemEval).</td>
+          </tr>
+          <tr>
+            <td><strong>Long-context</strong>: no point benchmarking memory on short histories</td>
+            <td>❌ / 🟨</td>
+            <td>The main split is 3–4 sessions of about 12 statements. Long by the memory's standard (the oracle memory
+              barely fits), short by the lecture's (LoCoMo ~16k tokens; PersonaMem up to ~1M). Exp. 6 extends to 20
+              sessions.</td>
+          </tr>
+          <tr>
+            <td><strong>Challenging</strong>: hard enough to separate systems</td>
+            <td>✅</td>
+            <td>Enforced by the headroom gate: perfect memory 0.980, best pipeline 0.768, trained writers ≤ 0.434. 37% of
+              conflicts arrive out of order, so "keep the newest" fails.</td>
+          </tr>
+          <tr>
+            <td><strong>Verifiable</strong>: success and failure are known</td>
+            <td>✅</td>
+            <td>Exact match against a generated answer key, plus the five-way memory-content classes of Exp. 3, which
+              verify <em>what was stored</em>, not just what was answered.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>The trade-off is the opposite of MemoryArena's<sup><a href="#ref18">[18]</a></sup>. The lecture rates
+        MemoryArena ✅ on all four, but notes that because its tasks are real and complex, "failure cannot entirely be
+        attributed to memory". StaleStream gives up realism and length to get the reverse: the reader is frozen and the
+        answer key is exact, so every lost point is attributable to the memory writer. Its weak spot is the one the
+        lecture would predict. On the two realistic, long benchmarks tested (full FactConsolidation and LongMemEval),
+        every writer falls to the no-memory floor.</p>
+      <p>Two benchmark observations in the lecture show up here too. PersonaMem's users change their preferences over
+        time, which is StaleStream's conflict slot in another form; the lecture notes that Mem0 helps with recent
+        preferences. And from LoCoMo the lecture draws "even when models get the right memories they can't always use
+        them". StaleStream's version: when memory holds the current value and a stale one with no dates attached (7% of
+        GRPO's conflict slots), the reader has to guess, and trained writers almost never add the dates that would let it
+        choose (≤ 1.3% of slots).</p>
+
+      <h3>The Lecture's Open Challenges</h3>
+      <div class="verdict-box">
+        <h3>What StaleStream says about each</h3>
+        <ul style="list-style:none;padding-left:0;">
+          <li><strong>Choosing what to remember and to forget.</strong> The lecture's point is that future relevance is
+            unknown when a memory is written, keeping everything is costly, and forgetting can remove useful evidence.
+            StaleStream turns this into a measurable trade-off. Reward training fixed the "forget useful evidence" side
+            (dropped conflict slots fell from 0.383 to 0.289) and made the "keep what should be forgotten" side worse
+            (stale-only rose from 0.304 to 0.379). <em>Remembering</em> was learned; <em>forgetting</em> was not.</li>
+          <li><strong>Trust, privacy and user control.</strong> The lecture names memory as an attack vector. In
+            StaleStream, trained writers stored the claims of a source they had been told was unreliable (0.40–0.44 of
+            memories against 0.24–0.25 untrained). On MemPoison, though, they were not more poisonable than the prompt;
+            adoption followed arrival order and how much was retained, not trust.</li>
+          <li><strong>Using memory correctly.</strong> The lecture warns that models are over-eager to use what is in
+            their context. The stale-answer penalty of Exp. 4 is a training-time attempt at the opposite, making the
+            system wary of what it holds. It overshot into refusal: "unknown" on 41–79% of conflict questions, with no
+            better accuracy when it did answer.</li>
+        </ul>
+      </div>
+      <p>Put in the lecture's own terms, StaleStream is a clean testbed for <strong>Pattern 4 (memory maintenance)</strong>,
+        built to score ✅ on <em>challenging</em> and <em>verifiable</em> at the cost of <em>realistic</em> and
+        <em>long-context</em>. Its main result is that an RL-trained memory manager solves the remembering half of the
+        lecture's first open challenge and makes the forgetting half worse.</p>
+
+      <h2 id="now">6. What's Running Now</h2>
       <p>The course report is final. A second round of experiments started on November 24, each pre-registered and
         reviewed before running, with results going to a new section of the results file:</p>
 
@@ -1335,7 +1526,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         of the self-answer seeds exist only on that node's scratch disk, a risk this project has met before. A watcher is
         running that will copy everything off and verify checksums the moment the node comes back.</p>
 
-      <h2 id="limitations">6. Limitations</h2>
+      <h2 id="limitations">7. Limitations</h2>
       <ul>
         <li><strong>One writer size, one budget.</strong> Everything is Qwen3-1.7B with LoRA at 160 tokens. The budget
           sweep shows the main edge over the untrained writer depends on the cut binding.</li>
@@ -1367,7 +1558,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         start to probe.</p>
 
       <section id="references">
-        <h2>7. References</h2>
+        <h2>8. References</h2>
         <ol style="font-size: 0.95rem; line-height: 1.7;">
           <li id="ref1">Packer, C., Wooders, S., Lin, K., Fang, V., Patil, S. G., Stoica, I., Gonzalez, J. E. (2023).
             "MemGPT: Towards LLMs as Operating Systems." <em>arXiv:2310.08560</em>.</li>
@@ -1395,6 +1586,15 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
             Language Models" (introduces GRPO). <em>arXiv:2402.03300</em>.</li>
           <li id="ref13">Rafailov, R., Sharma, A., Mitchell, E., Ermon, S., Manning, C. D., Finn, C. (2023). "Direct
             Preference Optimization: Your Language Model is Secretly a Reward Model." <em>NeurIPS 2023</em>.</li>
+                  <li id="ref14">Yang, D., Ryan, M., Yang, J. (2026). "Agent Memory Architectures." CS329Z: Engineering AI
+            Agents, Lecture 7, Stanford University. <a href="https://web.stanford.edu/class/cs329z/slides/lecture07.pdf">Slides</a>.</li>
+          <li id="ref15">Sumers, T. R., Yao, S., Narasimhan, K., Griffiths, T. L. (2024). "Cognitive Architectures for
+            Language Agents" (CoALA). <em>arXiv:2309.02427</em>.</li>
+          <li id="ref16">Chhikara, P., et al. (2025). "Mem0: Building Production-Ready AI Agents with Scalable Long-Term
+            Memory." <em>arXiv:2504.19413</em>.</li>
+          <li id="ref17">Lin, K., et al. (2025). "Sleep-time Compute: Beyond Inference Scaling at Test-time."
+            <em>arXiv:2504.13171</em>.</li>
+          <li id="ref18">He, et al. (2026). "MemoryArena." <em>arXiv:2602.16313</em>.</li>
         </ol>
       </section>
 
