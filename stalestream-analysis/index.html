@@ -57,9 +57,9 @@
         was replaced, sources disagree, and there is never enough room to keep everything.</p>
       <p>This project is a controlled test for exactly that. A small model (<strong>Qwen3-1.7B</strong>) reads a stream
         of dated, sourced statements one session at a time and rewrites a memory of <strong>at most 160
-          tokens</strong> (roughly 120 words). At the end, a separate, frozen model (<strong>Qwen3-4B</strong>, the
-        "reader") answers eight questions using only that memory. The writer is rewarded by how many the reader gets
-        right.</p>
+          tokens</strong> (roughly 120 words). At the end, a separate, frozen QA model (<strong>Qwen3-4B</strong>, the
+        "reader") answers eight questions using only that memory. The memory model is rewarded by how many the reader
+        gets right.</p>
       <p>We trained the writer four ways (GRPO, offline DPO, iterative DPO, rejection-sampling fine-tuning) and compared
         them with three seeds each on 300 held-out episodes, with every prompted baseline also run three times. The short
         version:</p>
