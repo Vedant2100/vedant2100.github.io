@@ -4,13 +4,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>StaleStream: memory that goes stale</title>
+  <title>Training a small model to maintain memory when facts change</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="blog.css?v=5" />
   <link rel="canonical" href="https://vedant2100.github.io/stalestream-analysis/" />
-  <meta name="description" content="CS 258 project write-up on training a Qwen3-1.7B memory writer against a frozen Qwen3-4B reader under a 160-token budget." />
+  <meta name="description" content="CS 258 project write-up on training a Qwen3-1.7B memory writer against a frozen Qwen3-4B reader when facts change." />
 </head>
 
 <body>
@@ -35,17 +35,17 @@
       <div class="mobile-home"><a href="/">Vedant Borkute</a></div>
 
       <header class="article-header">
-        <h1>StaleStream: training a small model to maintain memory when facts change</h1>
+        <h1>Training a small model to maintain memory when facts change</h1>
         <p class="article-meta">Vedant Borkute, December 6, 2026 (CS 258 course project)</p>
       </header>
 
-      <p>Agents that run across multiple sessions need a compact memory of past facts, and keeping that memory accurate is hard when values change, older claims arrive late, or one source is unreliable. StaleStream is a controlled testbed for this problem. A Qwen3-1.7B writer with a rank-16 LoRA adapter reads one session at a time and rewrites a memory of at most 160 tokens without seeing earlier sessions again. After the last session, a frozen Qwen3-4B reader answers eight questions from the memory alone, and the reader's exact-match accuracy is the training reward.</p>
+      <p>Agents that run across multiple sessions need a compact memory of past facts, and keeping that memory accurate is hard when values change, older claims arrive late, or one source is unreliable. In this project, a Qwen3-1.7B writer with a rank-16 LoRA adapter reads one session at a time and rewrites a memory of at most 160 tokens without seeing earlier sessions again. After the last session, a frozen Qwen3-4B reader answers eight questions from the memory alone, and the reader's exact-match accuracy is the training reward.</p>
 
-      <p>The full <a href="https://github.com/Vedant2100/cs258-final-project/blob/main/report/pdf/StaleStream_report.pdf">IEEE report PDF</a>, <a href="https://github.com/Vedant2100/cs258-final-project/blob/main/report/pdf/StaleStream_slides.pdf">slides</a>, <a href="https://github.com/Vedant2100/cs258-final-project">code and TRL reward environment</a>, and <a href="https://github.com/Vedant2100/cs258-final-project/blob/main/RESULTS_v4.md">results ledger (RESULTS_v4.md)</a> are on GitHub.</p>
+      <p>The <a href="https://github.com/Vedant2100/cs258-final-project/blob/main/report/pdf/report.pdf">report</a>, <a href="https://github.com/Vedant2100/cs258-final-project/blob/main/report/pdf/slides.pdf">slides</a>, <a href="https://github.com/Vedant2100/cs258-final-project">code</a>, and <a href="https://github.com/Vedant2100/cs258-final-project/blob/main/RESULTS_v4.md">full tables</a> are on GitHub.</p>
 
       <section id="results">
         <h2>Main results</h2>
-        <p>I compared four training methods on the same Qwen3-1.7B writer: GRPO, offline DPO, iterative DPO, and rejection-sampling fine-tuning (RFT). Each method uses 9,600 reader-scored samples per seed and three training seeds. Every prompted baseline and pipeline was also run three times (the V12 reruns in the ledger) so run-to-run decoding variance enters the two-level 95% bootstrap confidence intervals. All headline numbers come from 300 fresh test episodes that no hyperparameter or prompt selection ever touched.</p>
+        <p>I compared four training methods on the same Qwen3-1.7B writer: GRPO, offline DPO, iterative DPO, and rejection-sampling fine-tuning (RFT). Each method uses 9,600 reader-scored samples per seed and three training seeds. Every prompted baseline and pipeline was also run three times so run-to-run decoding variance enters the two-level 95% bootstrap confidence intervals. All headline numbers come from 300 fresh test episodes that no hyperparameter or prompt selection ever touched.</p>
 
         <figure class="fig">
           <img src="figures/main_em.png" alt="Overall exact match by arm and differences against fit_terse with two-level 95% confidence intervals" />
@@ -130,7 +130,7 @@ Who chairs Halvorsen Group?             <span class="tag">gold: Ingrid Moe (Sour
           </table>
         </div>
 
-        <p>This work builds on earlier RL memory managers including MemGPT<sup><a href="#ref1">[1]</a></sup>, Memory-R1<sup><a href="#ref2">[2]</a></sup>, MemAgent<sup><a href="#ref3">[3]</a></sup>, Mem-α<sup><a href="#ref4">[4]</a></sup> (which leaves conflict resolution out), Hy-Memory<sup><a href="#ref10">[10]</a></sup>, Accept Changes, Reject Attacks<sup><a href="#ref11">[11]</a></sup>, and Supersede<sup><a href="#ref5">[5]</a></sup>. Unlike Supersede, which runs a single GRPO seed on a 3B model answering from its own notes with updates always arriving after the original claim, StaleStream separates the writer from the frozen reader, compares four training methods across three seeds, and evaluates memories directly for stale content. Concurrent work in StaleBench<sup><a href="#ref19">[19]</a></sup> examines the same staleness failure mode on retrieval systems.</p>
+        <p>This work builds on earlier RL memory managers including MemGPT<sup><a href="#ref1">[1]</a></sup>, Memory-R1<sup><a href="#ref2">[2]</a></sup>, MemAgent<sup><a href="#ref3">[3]</a></sup>, Mem-α<sup><a href="#ref4">[4]</a></sup> (which leaves conflict resolution out), Hy-Memory<sup><a href="#ref10">[10]</a></sup>, Accept Changes, Reject Attacks<sup><a href="#ref11">[11]</a></sup>, and Supersede<sup><a href="#ref5">[5]</a></sup>. Unlike Supersede, which runs a single GRPO seed on a 3B model answering from its own notes with updates always arriving after the original claim, this setup separates the writer from the frozen reader, compares four training methods across three seeds, and evaluates memories directly for stale content. Concurrent work in StaleBench<sup><a href="#ref19">[19]</a></sup> examines the same staleness failure mode on retrieval systems.</p>
       </section>
 
       <section id="categories">
@@ -232,7 +232,7 @@ Who chairs Halvorsen Group?             <span class="tag">gold: Ingrid Moe (Sour
 
       <section id="generalization">
         <h2>Held-out readers and longer streams</h2>
-        <p>Within StaleStream's statement format, GRPO's gain over <code>fit_terse</code> holds across held-out reader families and streams up to ten times longer than training.</p>
+        <p>Within this statement format, GRPO's gain over <code>fit_terse</code> holds across held-out reader families and streams up to ten times longer than training.</p>
 
         <figure class="fig">
           <img src="figures/readers_and_size.svg" alt="Gain over fit_terse across four readers and S1 writer-size comparison" />
