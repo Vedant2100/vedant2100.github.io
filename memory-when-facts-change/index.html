@@ -135,7 +135,7 @@
       <figure class="figure">
         <img src="figures/task_loop.svg" alt="Task and reward loop diagram showing multi-session stream, Qwen3-1.7B memory manager with 160-token truncation, frozen Qwen3-4B QA model answering 8 questions, and LoRA policy update." />
       </figure>
-      <p class="fig-caption"><strong>Figure 1. Task and reward loop.</strong> After each session of dated, sourced statements, the memory manager rewrites its free-text notes head-truncated to 160 tokens; prior sessions are discarded. After the final session, the frozen QA model answers eight questions from the final memory alone, and its exact-match accuracy is the training reward.</p>
+      <p class="fig-caption"><strong>Figure 1. Task and reward loop.</strong> After each session of dated, sourced statements, the memory manager rewrites its free-text notes cut off at 160 tokens; prior sessions are discarded. After the final session, the frozen QA model answers eight questions from the final memory alone, and its exact-match accuracy is the training reward.</p>
 
       <h3 id="example">What an Episode Looks Like</h3>
       <p>Each episode is a stream of 3 or 4 sessions (2 during training) of roughly 12 paraphrased statements derived from MQuAKE<sup><a href="#ref6">[6]</a></sup> counterfactual fact edits. Because the memory manager never sees past sessions again, anything dropped or cut off past token 160 is permanently lost. Here is an illustrative episode in the style of the generator&rsquo;s templates:</p>
@@ -202,7 +202,7 @@ Who chairs Halvorsen Group?              <span class="tag">gold: Ingrid Moe (Sou
             <tr>
               <td><strong>Extraction pipelines</strong></td>
               <td>Structured rules</td>
-              <td>LLM fact extractor (1.7B or 32B) paired with deterministic date-and-source resolution rules, tested both unbounded and held to the 160-token limit.</td>
+              <td>LLM fact extractor (1.7B or 32B) paired with deterministic date-and-source resolution rules, tested with no between-session limit and held to the 160-token limit.</td>
             </tr>
           </tbody>
         </table>
@@ -223,7 +223,7 @@ Who chairs Halvorsen Group?              <span class="tag">gold: Ingrid Moe (Sou
         <table>
           <thead>
             <tr>
-              <th>Method (160-token state unless noted)</th>
+              <th>Method (160-token memory unless noted)</th>
               <th class="num">Overall EM</th>
               <th class="num">&Delta; vs. <code>fit_terse</code> [95% CI]</th>
               <th class="num">Conflict (5)</th>
@@ -243,7 +243,7 @@ Who chairs Halvorsen Group?              <span class="tag">gold: Ingrid Moe (Sou
               <td class="num">0.917</td>
             </tr>
             <tr>
-              <td>32B pipeline (unbounded state)</td>
+              <td>32B pipeline (no token limit)</td>
               <td class="num">0.768</td>
               <td class="num">&ndash;</td>
               <td class="num">0.759</td>
@@ -315,7 +315,7 @@ Who chairs Halvorsen Group?              <span class="tag">gold: Ingrid Moe (Sou
               <td class="num">0.990</td>
             </tr>
             <tr class="row-sep">
-              <td>1.7B pipeline (160-tok state)</td>
+              <td>1.7B pipeline (160 tok, plain facts)</td>
               <td class="num">0.332</td>
               <td class="num">&minus;0.050 (GRPO +0.102)</td>
               <td class="num">&ndash;</td>
@@ -324,7 +324,7 @@ Who chairs Halvorsen Group?              <span class="tag">gold: Ingrid Moe (Sou
               <td class="num">&ndash;</td>
             </tr>
             <tr>
-              <td>32B pipeline (160-tok, full record)</td>
+              <td>32B pipeline (160 tok, dates + sources)</td>
               <td class="num">0.347</td>
               <td class="num">&minus;0.036 (GRPO +0.088)</td>
               <td class="num">&ndash;</td>
@@ -333,7 +333,7 @@ Who chairs Halvorsen Group?              <span class="tag">gold: Ingrid Moe (Sou
               <td class="num">&ndash;</td>
             </tr>
             <tr>
-              <td>32B pipeline (160-tok, plain facts)</td>
+              <td>32B pipeline (160 tok, plain facts)</td>
               <td class="num">0.502</td>
               <td class="num">+0.119 (GRPO &minus;0.068)</td>
               <td class="num">&ndash;</td>
@@ -345,7 +345,7 @@ Who chairs Halvorsen Group?              <span class="tag">gold: Ingrid Moe (Sou
         </table>
       </div>
 
-      <p>First, <strong>GRPO, offline DPO, and iterative DPO all beat the length-tuned prompt</strong> by +3.3 to +5.2 points, while RFT falls slightly below it on every seed, so negative feedback (pushing down poor memories) matters. Second, <strong>online RL does not clearly separate from preference training</strong> on the training QA model (GRPO &minus; offline DPO is +0.014 [&minus;0.009, +0.037], not significant). Third, <strong>structured pipelines look dominant only when given unbounded state</strong>: when held to the same 160-token state with dates and sources intact, the 32B pipeline overflows in 96% of sessions and drops to 0.347 (0.088 <em>below</em> trained 1.7B GRPO), and size-matched 1.7B pipelines drop to 0.332. Stripping dates and sources from the 32B pipeline recovers 0.502, at the cost of overwriting current values with late-arriving stale claims.</p>
+      <p>First, <strong>GRPO, offline DPO, and iterative DPO all beat the length-tuned prompt</strong> by +3.3 to +5.2 points, while RFT falls slightly below it on every seed, so negative feedback (pushing down poor memories) matters. Second, <strong>online RL does not clearly separate from preference training</strong> on the training QA model (GRPO &minus; offline DPO is +0.014 [&minus;0.009, +0.037], not significant). Third, <strong>structured pipelines look dominant only when given no memory limit</strong>: when held to the same 160-token memory with dates and sources intact, the 32B pipeline overflows in 96% of sessions and drops to 0.347 (0.088 <em>below</em> trained 1.7B GRPO), and 1.7B pipelines drop to 0.332. Stripping dates and sources from the 32B pipeline recovers 0.502, at the cost of overwriting current values with late-arriving stale claims.</p>
       <p>We also tested a <strong>self-answer reward</strong> (having the trainable 1.7B model answer its own questions instead of using a separate frozen 4B QA model). It fails to beat <code>fit_terse</code> under every QA model, showing that a separate frozen QA model is doing real work as a training signal.</p>
 
       <h3 id="what-was-learned">4.2 What the Models Learned: Retention and Ordering</h3>
@@ -488,7 +488,7 @@ Who chairs Halvorsen Group?              <span class="tag">gold: Ingrid Moe (Sou
       <ul>
         <li><strong>Across QA models:</strong> GRPO beats <code>fit_terse</code> on all four QA models (+0.044 to +0.064), including two different model families (Microsoft Phi-3.5-mini and Meta Llama-3.1-8B). Offline DPO and iterative DPO lose significance on Phi-3.5-mini, so GRPO is the most consistent across readers.</li>
         <li><strong>Against larger prompted models:</strong> Trained 1.7B GRPO (0.434) beats prompted Qwen3 models all the way up to <strong>8B</strong> (0.385, +0.049 overall) while matching the prompted 8B model on conflict questions (0.304 vs. 0.307).</li>
-        <li><strong>On longer streams (trained on 2 sessions, tested on 8, 12, and 20):</strong> GRPO holds its full advantage over <code>fit_terse</code> at 8 sessions (+0.061), 12 sessions (+0.060), and 20 sessions (+0.065). At 20 sessions it outperforms the head-truncated oracle (0.291 vs. 0.235) because the oracle&rsquo;s rigid ordering loses later facts when 20 sessions exceed 160 tokens.</li>
+        <li><strong>On longer streams (trained on 2 sessions, tested on 8, 12, and 20):</strong> GRPO holds its full advantage over <code>fit_terse</code> at 8 sessions (+0.061), 12 sessions (+0.060), and 20 sessions (+0.065). At 20 sessions it outperforms the truncated oracle (0.291 vs. 0.235) because the oracle&rsquo;s rigid ordering loses later facts when 20 sessions exceed 160 tokens.</li>
       </ul>
 
       <h3 id="external">6.2 Zero-Shot External Benchmarks</h3>
@@ -570,7 +570,7 @@ Who chairs Halvorsen Group?              <span class="tag">gold: Ingrid Moe (Sou
       <ol>
         <li><strong>Memory-aware rewards:</strong> Reward retaining the current value and rejecting a late-arriving stale claim at the memory-state level, rather than only scoring final QA answers.</li>
         <li><strong>Direct conversational training:</strong> Apply the same frozen-QA reward loop directly to multi-session chat transcripts so retention gains carry over to realistic assistant memory.</li>
-        <li><strong>Scaling &amp; budget diversity:</strong> Test longer GRPO horizons (1,200+ steps), larger trainable memory managers (4B/8B), and training directly across varied token budgets (160&ndash;1,024 tokens) with the repetition penalty enabled.</li>
+        <li><strong>Longer training, larger models, and wider budgets:</strong> Test longer GRPO horizons (1,200+ steps), larger trainable memory managers (4B/8B), and training directly across varied token budgets (160&ndash;1,024 tokens) with the repetition penalty enabled.</li>
       </ol>
 
       <section id="references">
