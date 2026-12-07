@@ -1,6 +1,6 @@
-/* StaleStream write-up stylesheet.
- * Plain document typography matching DESIGN.md (IBM Plex Sans, 42rem prose,
- * underlined links, hairline rules) on the #fcfcfb canvas of the figures.
+/* Clean academic document theme for the memory-writer write-up.
+ * IBM Plex Sans, 42rem prose width, wide borderless figures on #fcfcfb,
+ * quiet left-margin TOC, subtle hairline tables and callouts.
  */
 
 :root {
@@ -12,6 +12,9 @@
   --rule-strong: #c9c6bc;
   --link: #2160b0;
   --link-hover: #174685;
+  --accent: #2a78d6;
+  --danger: #b8441a;
+  --success: #1f6f50;
   --prose: 42rem;
   --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -40,28 +43,29 @@ body {
 }
 
 .page-grid {
-  max-width: 1100px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: 3rem 2rem 5rem;
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
+  grid-template-columns: 200px minmax(0, 1fr);
   gap: 3.5rem;
   align-items: start;
 }
 
-/* Quiet borderless margin navigation */
+/* Quiet borderless margin TOC */
 .toc {
   position: sticky;
   top: 2.5rem;
-  font-size: 0.82rem;
-  line-height: 1.45;
+  font-size: 0.81rem;
+  line-height: 1.42;
   max-height: calc(100vh - 5rem);
   overflow-y: auto;
+  padding-right: 0.4rem;
 }
 
 .toc-home {
   display: inline-block;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.4rem;
   font-size: 0.86rem;
   color: var(--muted);
   text-decoration: none;
@@ -79,16 +83,28 @@ body {
   padding: 0;
 }
 
+.toc ul ul {
+  margin: 0.15rem 0 0.35rem 0.65rem;
+  padding-left: 0.55rem;
+  border-left: 1px solid var(--rule);
+}
+
 .toc li {
   margin: 0;
 }
 
 .toc a {
   display: block;
-  padding: 0.28rem 0 0.28rem 0.65rem;
+  padding: 0.24rem 0 0.24rem 0.6rem;
   border-left: 2px solid transparent;
   color: var(--muted);
   text-decoration: none;
+}
+
+.toc ul ul a {
+  font-size: 0.78rem;
+  padding: 0.2rem 0 0.2rem 0.4rem;
+  border-left: none;
 }
 
 .toc a:hover {
@@ -101,6 +117,12 @@ body {
   border-left-color: var(--ink);
 }
 
+.toc ul ul a.active {
+  color: var(--ink);
+  font-weight: 600;
+  border-left: none;
+}
+
 .mobile-home {
   display: none;
 }
@@ -109,18 +131,40 @@ body {
   min-width: 0;
 }
 
+/* Constrain prose, tables, lists, callouts to 42rem while letting figures break out wide */
 .article > header,
+.article > h2,
+.article > h3,
 .article > p,
 .article > ul,
 .article > ol,
+.article > .flow,
+.article > .episode,
+.article > .table-wrap,
+.article > .verdict-box,
+.article > hr,
 .article > section > h2,
 .article > section > h3,
 .article > section > p,
 .article > section > ul,
 .article > section > ol,
+.article > section > .flow,
 .article > section > .episode,
-.article > section > .table-wrap {
+.article > section > .table-wrap,
+.article > section > .verdict-box,
+.card > h2,
+.card > h3,
+.card > p,
+.card > ul,
+.card > ol,
+.card > .table-wrap,
+.card > .verdict-box {
   max-width: var(--prose);
+}
+
+.card {
+  padding: 0;
+  margin: 0;
 }
 
 /* Article header */
@@ -185,11 +229,11 @@ h3 {
 }
 
 p {
-  margin: 0 0 1.1rem 0;
+  margin: 0 0 1.05rem 0;
 }
 
 ul, ol {
-  margin: 0 0 1.2rem 0;
+  margin: 0 0 1.25rem 0;
   padding-left: 1.35rem;
 }
 
@@ -216,32 +260,89 @@ code {
   border-radius: 3px;
 }
 
-/* Figures sit borderless on the matching #fcfcfb ground and break out wider than prose */
-.fig {
-  margin: 1.85rem 0 2.15rem 0;
+.highlight {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.danger {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+/* Wide borderless figures melting into #fcfcfb */
+.figure {
+  margin: 1.85rem 0 0.55rem 0;
   max-width: 860px;
 }
 
-.fig img {
+.figure img {
   width: 100%;
   height: auto;
   display: block;
 }
 
-.fig figcaption {
+.fig-caption {
   max-width: var(--prose);
-  margin-top: 0.6rem;
+  margin: 0 0 2rem 0;
   font-size: 0.875rem;
   line-height: 1.55;
   color: var(--muted);
 }
 
-.fig figcaption strong {
+.fig-caption strong {
   color: var(--ink);
   font-weight: 600;
 }
 
-/* Illustrative episode block */
+/* Calm callout box (replacing loud mint-green / bright-red boxes) */
+.verdict-box {
+  margin: 1.75rem 0 2rem 0;
+  padding: 0.95rem 1.2rem;
+  background: var(--surface);
+  border-left: 2.5px solid var(--ink);
+  font-size: 0.96rem;
+  line-height: 1.65;
+}
+
+.verdict-box h3 {
+  margin: 0 0 0.45rem 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.verdict-box p:last-child,
+.verdict-box ul:last-child {
+  margin-bottom: 0;
+}
+
+.verdict-box.fatal {
+  border-left-color: var(--danger);
+}
+
+.verdict-box.fatal h3 {
+  color: var(--danger);
+}
+
+/* Flow diagram & illustrative episode */
+.flow {
+  font-family: var(--mono);
+  font-size: 0.84rem;
+  line-height: 1.6;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 1rem 1.25rem;
+  text-align: center;
+  margin: 1.5rem 0;
+}
+
 .episode {
   font-family: var(--mono);
   font-size: 0.8rem;
@@ -260,7 +361,15 @@ code {
   font-style: italic;
 }
 
-/* Tables */
+.mermaid {
+  max-width: 860px;
+  background: var(--bg);
+  padding: 0.75rem 0;
+  margin: 1.5rem 0 0.5rem 0;
+  overflow-x: auto;
+}
+
+/* Clean Tufte-style tables */
 .table-wrap {
   overflow-x: auto;
   margin: 1.4rem 0 1.65rem 0;
@@ -286,29 +395,33 @@ th {
   color: var(--ink);
   border-top: 1.5px solid var(--ink);
   border-bottom: 1px solid var(--rule-strong);
-  white-space: nowrap;
 }
 
 tbody tr:last-child td {
   border-bottom: 1.5px solid var(--ink);
 }
 
-td.num, th.num {
-  text-align: right;
-  white-space: nowrap;
+tbody tr:hover td {
+  background: var(--surface);
 }
 
 /* References */
-.refs ol {
+#references ol {
   font-size: 0.875rem;
   line-height: 1.6;
   color: var(--muted);
   padding-left: 1.5rem;
 }
 
-.refs li {
+#references li {
   margin-bottom: 0.45rem;
   overflow-wrap: anywhere;
+}
+
+hr {
+  border: none;
+  border-top: 1px solid var(--rule);
+  margin: 2.5rem 0;
 }
 
 @media (max-width: 1060px) {
@@ -350,7 +463,7 @@ td.num, th.num {
     font-size: 1.24rem;
   }
 
-  .episode {
+  .episode, .flow {
     font-size: 0.75rem;
   }
 }
