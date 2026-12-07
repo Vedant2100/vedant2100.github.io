@@ -984,8 +984,8 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         <h2 id="exp6">Exp. 6: New Readers, Longer Streams, Larger Writers</h2>
         <p>A writer trained against one reader might learn that reader's quirks rather than writing genuinely useful
           notes. So the same frozen memories were re-read by three models never used in training or tuning: Phi-3.5-mini
-          (a different model family), Qwen3-32B-AWQ (much larger) and Llama-3.1-8B-Instruct (a third family, run under
-          its own pre-registration).</p>
+          (a different model family), Qwen3-32B-AWQ (much larger) and Llama-3.1-8B-Instruct (a third family, run with
+          its evaluation plan fixed in advance).</p>
 
         <h3>Different Readers</h3>
         <div class="table-wrap">
@@ -1255,7 +1255,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         <p>Small effects (3–5 points) are easy to manufacture by accident, so the project was run with several
           guardrails, totalling 212.1 RTX 3090 GPU-hours across 127 jobs.</p>
         <ul>
-          <li><strong>Pre-registration.</strong> Every experiment's question, comparison and decision rule was written to
+          <li><strong>Decision rules fixed in advance.</strong> Every experiment's question, comparison and decision rule was written to
             the evidence log before its first number existed. When a result came back negative (the staleness
             hypothesis, the penalties, the operations writer, LongMemEval, LoCoMo, MemPoison), it was reported as
             negative.</li>
