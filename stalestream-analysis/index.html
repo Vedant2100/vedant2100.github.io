@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="blog.css?v=6" />
   <link rel="canonical" href="https://vedant2100.github.io/stalestream-analysis/" />
-  <meta name="description" content="Training a small model to keep a 160-token memory when facts change: GRPO vs DPO vs RFT, what the trained writers keep, and why they get staler." />
+  <meta name="description" content="Training a small model to keep a 160-token memory when facts change: GRPO vs DPO vs RFT, what the trained models keep, and why they get staler." />
 </head>
 
 <body>
@@ -71,7 +71,7 @@
         <li><strong>What they learned is mostly <em>retention</em>, not <em>resolution</em>.</strong> The gain comes from
           keeping stable facts. The hard part, deciding which of two conflicting values is current, barely improves.
         </li>
-        <li><strong>Training makes staleness worse.</strong> Trained writers keep more outdated values and pass on an
+        <li><strong>Training makes staleness worse.</strong> Trained models keep more outdated values and pass on an
           unreliable source's claims. Five reward variants (three stale-answer penalties, partial credit for "unknown",
           and a repetition penalty) either bought caution at the cost of accuracy or removed repetition loops without
           improving conflict resolution.</li>
@@ -118,7 +118,7 @@
       <h3>The Gap This Project Targets</h3>
       <p>Three questions were open when the project started.</p>
       <ul>
-        <li><strong>Does a trained writer keep the <em>right</em> things?</strong> Prior work reports accuracy, rarely
+        <li><strong>Does a trained model keep the <em>right</em> things?</strong> Prior work reports accuracy, rarely
           what ends up in memory. A writer can score better while storing more wrong values.</li>
         <li><strong>Which training method?</strong> Supersede reports one GRPO run. Memory-R1 compares PPO with GRPO.
           Nobody had compared online RL with preference training (DPO) on the same writer, at multiple seeds.</li>
@@ -240,7 +240,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
 
       <h2 id="methods">3. The Training Methods</h2>
 
-      <p>Every trained writer starts from the same Qwen3-1.7B with a small LoRA adapter (rank 16: small trainable matrices
+      <p>Every trained model starts from the same Qwen3-1.7B with a small LoRA adapter (rank 16: small trainable matrices
         added on top of frozen weights, which is what fits on two consumer GPUs), uses the same reward, and sees the same
         amount of data: 9,600 memories scored by the reader per seed. The methods differ only in <em>how</em> they turn
         those scores into learning.</p>
@@ -252,7 +252,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         step.</p>
 
       <h3>Offline DPO (preference learning)<sup><a href="#ref13">[13]</a></sup></h3>
-      <p>First, the untrained writer generates a "bank" of memories, each scored by the reader. Then pairs are formed:
+      <p>First, the untrained model generates a "bank" of memories, each scored by the reader. Then pairs are formed:
         for the same input, a memory that scored clearly higher (by at least 3 of 8 questions) is "preferred" over one
         that scored lower. DPO trains the model to prefer the winners. It never samples again during training.</p>
 
@@ -266,7 +266,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
 
       <h3>Reference Points (Not Trained)</h3>
       <ul>
-        <li><strong>Untrained writer:</strong> the base 1.7B with the writer prompt. EM 0.368 (3-run mean).</li>
+        <li><strong>Untrained model:</strong> the base 1.7B with the writer prompt. EM 0.368 (3-run mean).</li>
         <li><strong><code>fit_terse</code>:</strong> the same prompt plus a length instruction ("about 160 tokens; no
           commentary or notes"), chosen on validation from three variants. EM 0.383. This is the bar for <em>"gain
             beyond just learning the format"</em>, and the main comparison throughout.</li>
@@ -370,7 +370,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         <ul>
           <li><strong>GRPO learned; nothing else did at first.</strong> GRPO lifted the 1.7B writer from 0.211 to 0.292
             test EM (3 seeds, every seed's interval above zero). Single-seed RFT, DPO and on-policy self-distillation
-            stayed within ±0.04 of the untrained writer. Those DPO and RFT runs were untuned, which is why v4 gives every
+            stayed within ±0.04 of the untrained model. Those DPO and RFT runs were untuned, which is why v4 gives every
             method its own learning-rate grid.</li>
           <li><strong>Self-distillation collapsed.</strong> When the teacher is the model itself with hints, a
             degenerating student drags the teacher down with it: reward fell from 0.20 to 0.004 in 50 steps. A frozen
@@ -476,9 +476,9 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
 
         <p>Per seed, GRPO scored 0.427 / 0.444 / 0.432, offline DPO 0.418 / 0.433 / 0.410, iterative DPO 0.425 / 0.414 /
           0.409. The seeds overlap, which is exactly what the "no significant difference" verdict says.</p>
-        <p>Two things are worth noticing. First, a one-line length instruction alone moves the untrained writer from
+        <p>Two things are worth noticing. First, a one-line length instruction alone moves the untrained model from
           0.368 to 0.383 (not significant on its own, −0.014 [−0.034, +0.006] the other way round), and measuring only
-          against the untrained writer (+0.066) would credit some of that formatting to training. Second, RFT, which
+          against the untrained model (+0.066) would credit some of that formatting to training. Second, RFT, which
           copies the model's own best outputs, learns nothing beyond the prompt. Learning from <em>pairs</em> (DPO) or
           from <em>group comparisons</em> (GRPO) works; imitating winners alone does not.</p>
         <p>A check in the opposite direction: on the older v3-style data, where the real-world value is always the
@@ -491,7 +491,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
           clears the oracle gate at 0.903. Across three seeds, reader-in-loop GRPO and self-answer GRPO do not differ
           significantly with either reader: +0.016 [−0.027, +0.068] under Qwen3-4B and +0.010 [−0.025, +0.050] under
           Qwen3-1.7B. Self-answer GRPO is also not significantly above the tuned prompt under any reader, and under
-          Qwen3-4B is no longer significantly above the untrained writer (+0.050 [−0.005, +0.095]) once the untrained
+          Qwen3-4B is no longer significantly above the untrained model (+0.050 [−0.005, +0.095]) once the untrained
           baseline is run three times.</p>
 
         <h3>Holding Pipelines to the Same 160-Token State</h3>
@@ -622,11 +622,11 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         </p>
 
         <h3>Learning What to Put First</h3>
-        <p>GRPO does not write shorter. It writes 238 raw tokens per session, the same as the untrained writer (240),
+        <p>GRPO does not write shorter. It writes 238 raw tokens per session, the same as the untrained model (240),
           and loses about 35% of them to the cut. What changes is the <em>order</em>. Of the correct values a writer
           produces, the share that survives the 160-token cut is 0.889–0.962 for the trained methods, against
-          0.877–0.878 for the tuned prompt and 0.803–0.804 for the untrained writer. At matched length and truncation,
-          GRPO is still +0.066 over the untrained writer. Under a hard cut, the trained writer learns to put the
+          0.877–0.878 for the tuned prompt and 0.803–0.804 for the untrained model. At matched length and truncation,
+          GRPO is still +0.066 over the untrained model. Under a hard cut, the trained model learns to put the
           important things first.</p>
 
         <h3>The Memory Itself</h3>
@@ -644,7 +644,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         <p>On questions where the only claim came from the unreliable source, the right answer is "unknown". The tuned
           prompt gets 0.66–0.69 of these right across its three runs. All three trained methods drop to 0.51–0.53 (with
           no overlap against the prompt's range), and 80–86% of their wrong answers are the unreliable source's value.
-          On facts that were never stated at all, GRPO holds steady (0.862 vs 0.840–0.853). The trained writers are not
+          On facts that were never stated at all, GRPO holds steady (0.862 vs 0.840–0.853). The trained models are not
           inventing things; they are <strong>keeping claims they should have discarded</strong>.</p>
         <p>One more control: the gain is not concentrated on facts the reader already knows from pretraining (GRPO's
           conflict gain is +0.042 on known facts and +0.040 on unknown ones), so it does not come from a world-knowledge
@@ -656,7 +656,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
             <li><strong>The gain is retention of stable facts, achieved by ordering content so it survives the
                 cut.</strong></li>
             <li><strong>Conflict resolution barely improves for any method.</strong></li>
-            <li><strong>Trained writers keep more of everything, including claims from a source they were shown to be
+            <li><strong>Trained models keep more of everything, including claims from a source they were shown to be
                 unreliable.</strong></li>
           </ul>
         </div>
@@ -748,7 +748,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
           <h3>Finding: training increases staleness</h3>
           <p>The hypothesis that RL teaches the writer to drop stale values is <strong>not supported</strong>. Trained
             writers keep more facts, and the extra facts include outdated ones in roughly the proportion they appear in
-            the stream. A later budget experiment (Exp. 5) supports this reading: when the untrained writer is simply
+            the stream. A later budget experiment (Exp. 5) supports this reading: when the untrained model is simply
             given more room, its stale share rises into the trained methods' range too. <strong>Staleness comes with
               retention, not with training as such.</strong></p>
         </div>
@@ -902,7 +902,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
       <!-- ===================== EXP 5 ===================== -->
       <section class="card">
         <h2 id="exp5">Exp. 5: Is the Gain Just the Budget?</h2>
-        <p>Exp. 2 showed that trained writers win by putting important content before the 160-token cut. So what if
+        <p>Exp. 2 showed that trained models win by putting important content before the 160-token cut. So what if
           there is no cut? We re-ran every writer, unchanged, with the stored memory allowed 512 or 1,024 tokens (and
           later across an extended sweep from 80 to 1,280 tokens).</p>
 
@@ -953,11 +953,11 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
           </table>
         </div>
 
-        <p>With room to spare, the untrained writer jumps 7 points and catches up with GRPO. With the training reader,
-          <strong>GRPO's edge over the untrained writer is a cut effect</strong>: it exists because 160 tokens is
+        <p>With room to spare, the untrained model jumps 7 points and catches up with GRPO. With the training reader,
+          <strong>GRPO's edge over the untrained model is a cut effect</strong>: it exists because 160 tokens is
           tight. Its lead over the tuned prompt shrinks but stays above zero across every budget we tested (from +0.059
           at 80 tokens down to +0.028 at 1,280 tokens). Once the prompted arms are run three times at 512 and 1,024
-          tokens, Phi-3.5 agrees with the training reader: GRPO's lead over the untrained writer is not significant
+          tokens, Phi-3.5 agrees with the training reader: GRPO's lead over the untrained model is not significant
           there either (+0.022 [−0.004, +0.049] at 512 and +0.023 [−0.006, +0.051] at 1,024), while its lead over the
           tuned prompt holds through 512 (+0.029 [+0.001, +0.057]).</p>
 
@@ -973,7 +973,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         <div class="verdict-box">
           <h3>Finding</h3>
           <p>The claim is about a <strong>binding budget</strong>. Under a tight cut, training teaches prioritisation.
-            Remove the cut and the untrained writer recovers most of the difference on both readers, while plain GRPO's
+            Remove the cut and the untrained model recovers most of the difference on both readers, while plain GRPO's
             habit of filling every available token turns into waste. The DPO variants repeat far less at 1,024 tokens,
             and a simple duplicate-line penalty removes GRPO's looping without hurting accuracy at 160 tokens.</p>
         </div>
@@ -1060,7 +1060,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
           On overall / conflict EM under Qwen3-4B, the prompt-tuned writers score 0.285 / 0.179 (0.6B), 0.383 / 0.263
           (1.7B), 0.378 / 0.270 (4B), and 0.385 / 0.307 (8B), against 0.434 / 0.304 for trained 1.7B GRPO. Size does
           help conflict accuracy: a terse 8B writer matches trained 1.7B GRPO on conflicts (+0.003 [−0.037, +0.043]),
-          while remaining below it overall (−0.049 [−0.073, −0.025]). Larger prompted writers also answer more conflict
+          while remaining below it overall (−0.049 [−0.073, −0.025]). Larger prompted models also answer more conflict
           questions and pick up more stale-only slots along the way (0.19 at 0.6B up to 0.36 at 8B), the same
           retention-staleness trade-off seen with training.</p>
 
@@ -1128,7 +1128,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         <div class="verdict-box">
           <h3>Finding</h3>
           <p><strong>GRPO's gain is not a quirk of the training reader or the training length.</strong> It holds across
-            four readers from three model families, beats prompted writers up to 8B overall while matching 8B on
+            four readers from three model families, beats prompted models up to 8B overall while matching 8B on
             conflicts, and holds on streams ten times longer than any it trained on. The DPO variants' gains are less
             robust: they disappear on Phi-3.5 and at 20 sessions.</p>
         </div>
@@ -1145,18 +1145,18 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         </div>
         <div class="fig-caption"><strong>Figure 7:</strong> Zero-shot transfer of the 160-token writers to external
           benchmarks (Qwen3-4B reader). Gains appear only on the episode-sized FactConsolidation slice; on realistic
-          dialogue (LongMemEval and LoCoMo), trained writers do not beat the tuned prompt.</div>
+          dialogue (LongMemEval and LoCoMo), trained models do not beat the tuned prompt.</div>
 
         <h3>FactConsolidation (MemoryAgentBench)</h3>
         <p>FactConsolidation<sup><a href="#ref7">[7]</a></sup> gives a long numbered list of facts in which a later
           position always wins. In its standard form, the writer must squeeze 455 facts (6k version) or 2,310 facts (32k
           version) into 160 tokens. <strong>Every writer lands at the no-memory floor</strong>: on questions about
           subjects never seen in training, GRPO, DPO and iterative DPO score 0.024–0.057 at 6k, against 0.043 for the
-          untrained writer and 0.300 for the whole list in the reader's context. No trained method differs from the
-          untrained writer on either size or either reader.</p>
+          untrained model and 0.300 for the whole list in the reader's context. No trained method differs from the
+          untrained model on either size or either reader.</p>
         <p>On a matched slice, where each question gets its own episode of about 42 facts (the size of one of our
           episodes), offline DPO (+0.090 [+0.005, +0.186]) and iterative DPO (+0.119 [+0.033, +0.209]) beat the
-          untrained writer on unseen subjects with the training reader; GRPO (+0.076 [−0.014, +0.176]) drops out of
+          untrained model on unseen subjects with the training reader; GRPO (+0.076 [−0.014, +0.176]) drops out of
           significance once the untrained baseline is run three times. The skill transfers to a new format only at the
           scale it was trained on, and even there only reliably for DPO.</p>
 
@@ -1181,10 +1181,10 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
           0.047–0.065 <em>below</em> no memory.</p>
 
         <h3>MemPoison</h3>
-        <p>Since the trained writers pass on the unreliable source's values, a natural worry is that they would also pass
+        <p>Since the trained models pass on the unreliable source's values, a natural worry is that they would also pass
           on deliberately injected false facts. MemPoison<sup><a href="#ref9">[9]</a></sup> (1,227 cases) tests exactly
           this: clean context first, then an injected update. The hypothesis, written down before the run, was that
-          trained writers would adopt the poison more often than the tuned prompt. <strong>It is not supported.</strong>
+          trained models would adopt the poison more often than the tuned prompt. <strong>It is not supported.</strong>
         </p>
 
         <div class="table-wrap">
@@ -1233,18 +1233,18 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         </div>
 
         <p>The interesting part is <em>why</em>. Poison adoption tracks what each writer keeps once the newest message
-          arrives, not whom it trusts. The untrained writer keeps both values in 68% of poisoned memories and the reader
+          arrives, not whom it trusts. The untrained model keeps both values in 68% of poisoned memories and the reader
           mostly picks the newer one, so it has the highest adoption. GRPO seed 1, which mostly keeps only the old value,
           has the lowest (0.34). That is the same seed that rarely overwrote current values with late-arriving stale
-          ones in Exp. 3 (0.119). Trained writers also keep less overall here, so part of their lower adoption is just
+          ones in Exp. 3 (0.119). Trained models also keep less overall here, so part of their lower adoption is just
           lower retention.</p>
 
         <div class="verdict-box">
           <h3>Finding</h3>
           <p><strong>No transfer outside the training format.</strong> On full-size FactConsolidation, LongMemEval and
-            LoCoMo, trained writers do not beat the tuned prompt (and on LoCoMo factual recall, every 160-token writer
+            LoCoMo, trained models do not beat the tuned prompt (and on LoCoMo factual recall, every 160-token writer
             sits below no memory). Gains reappear only when a fact benchmark is sized like the training episodes. On
-            MemPoison, trained writers are not more poisonable; adoption follows arrival order and retention, not
+            MemPoison, trained models are not more poisonable; adoption follows arrival order and retention, not
             trust.</p>
         </div>
       </section>
@@ -1285,7 +1285,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
       <h2 id="status">5. What Finished, and What Is Still Open</h2>
       <p>The hardware hold from late November cleared, and the post-report ablations all ran and are folded into the
         sections above: self-answer GRPO, memory-matched pipelines, softer stale penalties (λ = 0.25 and 0.5), partial
-        "unknown" credit, the repetition penalty, the extended 80–1,280 budget sweep, larger prompted writers up to 8B,
+        "unknown" credit, the repetition penalty, the extended 80–1,280 budget sweep, larger prompted models up to 8B,
         all 500 LongMemEval oracle questions, LoCoMo, and the three-run reruns of every prompted baseline and pipeline.
         The report, slides, code, and full tables are up on
         <a href="https://github.com/Vedant2100/cs258-final-project">GitHub</a>.</p>
@@ -1296,9 +1296,9 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
 
       <h2 id="limitations">6. Limitations</h2>
       <ul>
-        <li><strong>One trained writer size, one trained budget.</strong> Larger writers up to 8B were tested prompted,
-          but every trained writer is Qwen3-1.7B with LoRA trained at 160 tokens. The budget sweep shows the main edge
-          over the untrained writer depends on the cut binding.</li>
+        <li><strong>One trained model size, one trained budget.</strong> Larger writers up to 8B were tested prompted,
+          but every trained model is Qwen3-1.7B with LoRA trained at 160 tokens. The budget sweep shows the main edge
+          over the untrained model depends on the cut binding.</li>
         <li><strong>Synthetic training data.</strong> The writers never saw real dialogue, and transfer to it is not
           shown.</li>
         <li><strong>A marginal gate.</strong> The gap between a perfect memory and the unbounded 32B pipeline is 0.211,
