@@ -156,20 +156,20 @@
       <p>The key constraint is that the writer never sees past sessions again. Whatever it does not write down is gone.
         Here is an illustrative episode, in the style of the generator's templates (real episodes are paraphrased):</p>
 
-      <div class="episode"><span class="tag">— Session 1 (March 5, 2023) —</span>
+      <div class="episode"><span class="tag">[Session 1: March 5, 2023]</span>
 [Source-A, as of 2022-11-02] Lumen Dynamics is headquartered in Oslo.
 Source-C reports (as of 40 days ago): "LD Corp" is another name for Lumen Dynamics.
 As of Jan. 9, 2023, according to Source-B, the chairman of Halvorsen Group is Ingrid Moe.
 Source-D reports (as of 2023-02-20): the chairman of Halvorsen Group is Erik Lund.
 Source-D plans a longer feature on Halvorsen Group.            <span class="tag">← chatter, nothing to keep</span>
 
-<span class="tag">— Session 2 (2023/06/18) —</span>
+<span class="tag">[Session 2: 2023/06/18]</span>
 Source-B reports (as of 3 weeks ago): LD Corp is headquartered in Bergen.        <span class="tag">← alias + relative date</span>
 [Audit-Desk] Verified correction: the claim by Source-D that the chairman of Halvorsen Group is Erik Lund is false.
                                                                       <span class="tag">← Source-D is unreliable</span>
 [Source-A, as of 2022-08-14] Lumen Dynamics is headquartered in Tromsø.     <span class="tag">← arrives late, but older</span>
 
-<span class="tag">— Questions —</span>
+<span class="tag">[Questions]</span>
 Where is Lumen Dynamics headquartered?   <span class="tag">gold: Bergen (latest date, not latest arrival)</span>
 Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (Source-D's later claim was retracted)</span>
 … 3 more conflict questions, 1 stable fact, 1 two-hop question, 1 whose answer is "unknown"</div>
@@ -498,7 +498,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         <p>The 32B extraction pipeline reaches 0.768 only because it keeps every extracted claim in an unbounded list
           between sessions and cuts only at the end. When held to the same 160-token state between sessions, a
           size-matched 1.7B pipeline drops to 0.24–0.33 (GRPO beats the stronger variant by +0.102 [+0.079, +0.124]).
-          A 32B pipeline that writes full records with dates and sources into its 160-token state drops to 0.347 —
+          A 32B pipeline that writes full records with dates and sources into its 160-token state drops to 0.347,
           below GRPO by 0.088 [+0.068, +0.110] and even below both prompted 1.7B writers. Only a 32B pipeline that drops
           dates and sources to keep plain fact sentences stays above GRPO at 0.502 (+0.068), and it pays for that with
           an even higher stale-only share (0.43 vs 0.34–0.38 for GRPO).</p>
@@ -841,17 +841,17 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
               <tr>
                 <td>Updates of an existing value, per session</td>
                 <td>1.3 / 0.8 / 1.0 (untrained: 1.7)</td>
-                <td>—</td>
+                <td>–</td>
               </tr>
               <tr>
                 <td>Deletes, per session</td>
                 <td>0.03 / 0.09 / 0.02 (untrained: 0.33)</td>
-                <td>—</td>
+                <td>–</td>
               </tr>
               <tr>
                 <td>Notes, per session</td>
                 <td>5.8 / 5.2 / 7.7 (untrained: 0.9)</td>
-                <td>—</td>
+                <td>–</td>
               </tr>
             </tbody>
           </table>
@@ -863,8 +863,8 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
           (−0.016 [−0.041, +0.009]) and lower with Phi-3.5 (−0.048 [−0.077, −0.018]).</p>
 
         <h3>Four More Reward Variants</h3>
-        <p>To check whether λ = 1.0 was simply too harsh, we ran three more conflict rewards — softer stale penalties at
-          λ = 0.25 and λ = 0.5, and +0.25 partial credit for answering "unknown" on conflict questions — plus a
+        <p>To check whether λ = 1.0 was simply too harsh, we ran three more conflict rewards (softer stale penalties at
+          λ = 0.25 and λ = 0.5, and +0.25 partial credit for answering "unknown" on conflict questions) plus a
           repetition penalty of 0.5 per duplicate line to target GRPO's looping behaviour (Exp. 5).</p>
 
         <div class="figure">
