@@ -3,1224 +3,505 @@
 
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>StaleStream: Training a Small Model to Keep Memory Under Changing Facts</title>
-  <link rel="stylesheet" href="blog.css?v=3" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StaleStream: Training a Small Model to Keep Memory When Facts Change</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="blog.css?v=4" />
   <link rel="canonical" href="https://vedant2100.github.io/stalestream-analysis/" />
-  <meta name="description" content="Training a small model to keep a 160-token memory when facts change: GRPO vs DPO vs RFT, what the trained writers keep, and why they get staler." />
-  <script type="module">
-    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
-    mermaid.initialize({ startOnLoad: true, theme: 'default' });
-  </script>
-
-  <style>
-    sup a {
-      text-decoration: none;
-      color: var(--accent);
-      font-weight: 600;
-      font-size: 0.75em;
-    }
-
-    sup a:hover {
-      text-decoration: underline;
-    }
-
-    #references ol {
-      padding-left: 1.5rem;
-    }
-
-    #references li {
-      margin-bottom: 0.75rem;
-    }
-
-    .episode {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.85rem;
-      line-height: 1.6;
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      padding: 1rem 1.25rem;
-      white-space: pre-wrap;
-      margin: 1.5rem 0;
-    }
-
-    .episode .tag {
-      color: var(--text-secondary);
-      font-style: italic;
-    }
-
-    .flow {
-      text-align: center;
-      margin: 25px 0;
-      font-family: monospace;
-    }
-
-    .fig-caption {
-      text-align: center;
-      font-style: italic;
-      margin-top: 0.5rem;
-      margin-bottom: 2rem;
-      color: var(--text-secondary);
-      font-size: 0.95rem;
-    }
-
-    .figure img {
-      width: 100%;
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-    }
-
-    .muted {
-      color: var(--text-secondary);
-      font-size: 0.9em;
-    }
-
-    .pill-links {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 0.6rem;
-      margin-top: 1.1rem;
-    }
-
-    .pill-links a {
-      display: inline-block;
-      padding: 0.35rem 0.85rem;
-      border-radius: 999px;
-      border: 1px solid var(--border-color);
-      background: var(--bg-secondary);
-      color: var(--text-primary);
-      text-decoration: none;
-      font-size: 0.88rem;
-      font-weight: 500;
-    }
-
-    .pill-links a:hover {
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-  </style>
+  <meta name="description" content="Training a Qwen3-1.7B memory writer against a frozen Qwen3-4B reader under a 160-token cap: GRPO vs DPO vs RFT, why trained writers get staler, and why six fixes stayed flat." />
 </head>
 
 <body>
 
-  <div class="layout-wrapper">
-    <nav class="toc-sidebar">
-      <div class="toc-sticky">
-        <h3>Contents</h3>
-        <ul>
-          <li><a href="#tldr">TL;DR</a></li>
-          <li><a href="#lineage">1. Why Agent Memory Goes Stale</a></li>
-          <li><a href="#environment">2. The Environment: StaleStream</a></li>
-          <li><a href="#methods">3. The Training Methods</a></li>
-          <li><a href="#deep-dive">4. Findings</a>
-            <ul
-              style="margin-top: 0.5rem; padding-left: 1rem; border-left: 2px solid var(--border-color); margin-left: 0.5rem;">
-              <li><a href="#road">Five Versions of the Test</a></li>
-              <li><a href="#exp1">Exp. 1: Does Training Beat a Prompt?</a></li>
-              <li><a href="#exp2">Exp. 2: What Did the Writers Learn?</a></li>
-              <li><a href="#exp3">Exp. 3: The Staleness Problem</a></li>
-              <li><a href="#exp4">Exp. 4: Six Attempts to Fix Staleness</a></li>
-              <li><a href="#exp5">Exp. 5: Is the Gain Just the Budget?</a></li>
-              <li><a href="#exp6">Exp. 6: Readers, Size &amp; Streams</a></li>
-              <li><a href="#exp7">Exp. 7: External Benchmarks</a></li>
-              <li><a href="#rigor">How the Numbers Were Checked</a></li>
-            </ul>
-          </li>
-          <li><a href="#lecture">5. Through the Lens of Lecture 7</a></li>
-          <li><a href="#now">6. Code, Report &amp; What's Next</a></li>
-          <li><a href="#limitations">7. Limitations</a></li>
-          <li><a href="#references">8. References</a></li>
-        </ul>
-      </div>
+  <div class="topbar">
+    <a href="/">← Vedant Borkute</a>
+    <span>CS258 · December 6, 2026</span>
+  </div>
+
+  <div class="page-grid">
+    <nav class="toc" aria-label="Table of contents">
+      <div class="toc-title">On this page</div>
+      <ul>
+        <li><a href="#main-result">Main result</a></li>
+        <li><a href="#setup">1. The setup</a></li>
+        <li><a href="#what-learned">2. Retention, not resolution</a></li>
+        <li><a href="#staleness">3. The staleness problem</a></li>
+        <li><a href="#fixes">4. Six fixes, all flat</a></li>
+        <li><a href="#budget">5. The budget effect</a></li>
+        <li><a href="#generalization">6. Readers, size &amp; transfer</a></li>
+        <li><a href="#release">7. Code, limits &amp; notes</a></li>
+        <li><a href="#references">References</a></li>
+      </ul>
     </nav>
-    <div class="main-content">
 
-
-
-      <header style="text-align: center; margin-bottom: 3rem;">
-        <h1 style="margin-top: 0; margin-bottom: 0.5rem;">StaleStream: Teaching a Small Model to Keep Memory When Facts Change</h1>
-        <p style="margin: 0; font-size: 1.1rem; color: var(--text-secondary);">CS258 — Fall 2026 Final Project · Vedant Borkute</p>
-        <p style="margin: 0.5rem 0 0 0; font-size: 0.95rem; color: var(--text-secondary);">Final results &amp; V12 multi-run verification · December 6, 2026</p>
-        <div class="pill-links">
-          <a href="https://github.com/Vedant2100/cs258-final-project/blob/main/report/pdf/StaleStream_report.pdf">Report (PDF)</a>
-          <a href="https://github.com/Vedant2100/cs258-final-project/blob/main/report/pdf/StaleStream_slides.pdf">Slides (PDF)</a>
-          <a href="https://github.com/Vedant2100/cs258-final-project">Code &amp; Environment (GitHub)</a>
-          <a href="https://github.com/Vedant2100/cs258-final-project/blob/main/RESULTS_v4.md">Full Ledger (RESULTS_v4.md)</a>
-        </div>
+    <article class="article">
+      <header class="article-header">
+        <h1>StaleStream: Teaching a Small Model to Keep Memory When Facts Change</h1>
+        <p class="article-lede">Can RL or preference training teach a 1.7B writer to maintain a 160-token memory across sessions? It learns to pack more facts—not to replace stale ones.</p>
+        <p class="article-meta">Vedant Borkute · CS258 Final Project · Final V12 multi-run results (December 6, 2026)</p>
+        <ul class="artifact-links">
+          <li><a href="https://github.com/Vedant2100/cs258-final-project/blob/main/report/pdf/StaleStream_report.pdf">Report PDF</a></li>
+          <li><a href="https://github.com/Vedant2100/cs258-final-project/blob/main/report/pdf/StaleStream_slides.pdf">Slides PDF</a></li>
+          <li><a href="https://github.com/Vedant2100/cs258-final-project">Code &amp; RL environment</a></li>
+          <li><a href="https://github.com/Vedant2100/cs258-final-project/blob/main/RESULTS_v4.md">Full ledger (RESULTS_v4.md)</a></li>
+        </ul>
       </header>
 
-      <h2 id="tldr" style="margin-top: 0;">TL;DR</h2>
-      <p>StaleStream tests whether a small model can learn to maintain a short cross-session memory when facts change,
-        older values arrive late, and one source lies. A <strong>Qwen3-1.7B</strong> writer (with LoRA) reads one
-        session at a time and rewrites a memory of <strong>at most 160 tokens</strong> without ever seeing earlier
-        sessions again. A separate, frozen <strong>Qwen3-4B</strong> reader then answers eight questions from that
-        memory alone, and its exact-match accuracy is the reward.</p>
-      <p>Across 300 untouched fresh episodes (3 training seeds per method, 3 runs per prompted baseline, two-level 95%
-        bootstrap CIs):</p>
-      <ul>
-        <li><strong>Training helps modestly, and GRPO ≈ DPO.</strong> Against a length-tuned prompt (<code>fit_terse</code>,
-          0.383), GRPO gains <strong>+5.2 points</strong> (0.434), offline DPO +3.8, and iterative DPO +3.3. RFT does
-          not help (−1.1). GRPO is not significantly above either DPO variant on the training reader.</li>
-        <li><strong>The gain is <em>retention</em>, not <em>conflict resolution</em>.</strong> GRPO gains +23.2 points on
-          stable facts and only +4.1 on conflicts.</li>
-        <li><strong>Training makes staleness worse—and six fixes didn't solve it.</strong> Trained writers keep more
-          superseded values and pass on the unreliable source's claims. Five reward variants (stale penalties at
-          λ = 0.25, 0.5, 1.0, "unknown" credit, repetition penalty) and an explicit <code>SET/DEL</code> operations writer
-          never lifted current-among-committed accuracy off <strong>0.38–0.40</strong>.</li>
-        <li><strong>Robust inside the setting, brittle outside it.</strong> GRPO's lead holds across four readers,
-          streams up to 20 sessions, and matches a prompted 8B writer on conflicts while beating it overall—but fades
-          once the 160-token cut is relaxed (512–1,024 tokens) and does not transfer to FactConsolidation, LongMemEval
-          (500 Qs), or LoCoMo (1,986 Qs).</li>
-      </ul>
+      <details class="mobile-toc">
+        <summary>Jump to section</summary>
+        <ul>
+          <li><a href="#main-result">Main result</a></li>
+          <li><a href="#setup">1. The setup</a></li>
+          <li><a href="#what-learned">2. Retention, not resolution</a></li>
+          <li><a href="#staleness">3. The staleness problem</a></li>
+          <li><a href="#fixes">4. Six fixes, all flat</a></li>
+          <li><a href="#budget">5. The budget effect</a></li>
+          <li><a href="#generalization">6. Readers, size &amp; transfer</a></li>
+          <li><a href="#release">7. Code, limits &amp; notes</a></li>
+          <li><a href="#references">References</a></li>
+        </ul>
+      </details>
 
-      <h2 id="lineage">1. Why Agent Memory Goes Stale</h2>
-
-      <p>Language models have no memory between conversations. Anything an agent should "remember" has to be written
-        down somewhere and given back to it later. How to do that writing has gone through three broad stages.</p>
-
-      <h3>The First Generation: Keep Everything, Retrieve Later</h3>
-      <p>The simplest idea is to store the raw history and search it when a question comes in (retrieval, as in BM25
-        or embedding search). This works until facts change. A search for "where does Alice work" happily returns both
-        the old employer and the new one, and nothing says which is current. Retrieval stores knowledge; it does not
-        maintain it.</p>
-
-      <h3>The Second Generation: Let the Model Manage Its Own Notes</h3>
-      <p>Systems such as <strong>MemGPT</strong><sup><a href="#ref1">[1]</a></sup> (now Letta) let the model edit a
-        bounded memory with hand-written instructions: add this, update that, summarise when full. The model is now
-        maintaining state, but it is following a prompt, and nothing teaches it which facts are worth the space.</p>
-
-      <h3>The Third Generation: Train the Memory Manager</h3>
-      <p>Recent work trains the memory writer directly on whether its memory later helps answer questions.
-        <strong>Memory-R1</strong><sup><a href="#ref2">[2]</a></sup> trains add/update/delete operations with RL,
-        rewarded by a frozen answer agent. <strong>MemAgent</strong><sup><a href="#ref3">[3]</a></sup> trains a fixed
-        free-text memory that is rewritten chunk by chunk, the design closest to ours. <strong>Mem-α</strong><sup><a
-            href="#ref4">[4]</a></sup> trains memory construction with RL but explicitly leaves conflict resolution out.
-        In 2026, <strong>Supersede</strong><sup><a href="#ref5">[5]</a></sup> targeted changing facts directly: an agent
-        rewrites a bounded notes field after each session and is trained with GRPO to report the current value of a
-        fact that changed. <strong>Hy-Memory</strong><sup><a href="#ref10">[10]</a></sup> trains a writer with RL on
-        downstream QA reward but does not focus on superseded facts, and <strong>Accept Changes, Reject Attacks</strong><sup><a
-            href="#ref11">[11]</a></sup> fine-tunes a manager with plain supervised learning on episodes mixing real
-        changes and injected attacks. Concurrent work <strong>StaleBench</strong><sup><a href="#ref19">[19]</a></sup>
-        examines the same staleness failure mode from the retrieval side, whereas StaleStream trains a fixed-size
-        free-form writer directly.</p>
-
-      <div class="mermaid">
-        graph TD
-
-        P[Agents need memory across sessions]
-
-        P --> RAG[Retrieval over raw history<br />BM25 / embeddings]
-        P --> MG[Self-managed bounded memory<br />MemGPT / Letta]
-
-        MG --> MR1[Memory-R1<br />RL on add/update/delete]
-        MG --> MA[MemAgent<br />RL on rewritten memory]
-        MG --> MAL[Mem-α<br />RL, conflicts left out]
-
-        MA --> SUP[Supersede 2026<br />GRPO, changing facts]
-        MR1 --> HY[Hy-Memory 2026<br />RL writer, QA reward]
-        MAL --> ACR[Accept Changes, Reject Attacks 2026<br />SFT, changes + attacks]
-
-        SUP --> SS["StaleStream (this project)<br />separate reader, 4 methods, 3 seeds"]
-        HY --> SS
-
-        RAG --> BENCH[Benchmarks: LongMemEval,<br />MemoryAgentBench, MemPoison]
-        BENCH --> SS
-
-        classDef frontier fill:#e1f5fe,stroke:#039be5,stroke-width:3px;
-        class SS frontier;
-      </div>
-      <div class="fig-caption"><strong>Figure 1:</strong> Where StaleStream sits among trained memory managers</div>
-
-      <h3>The Gap This Project Targets</h3>
-      <p>Three questions were open when the project started.</p>
-      <ul>
-        <li><strong>Does a trained writer keep the <em>right</em> things?</strong> Prior work reports accuracy, rarely
-          what ends up in memory. A writer can score better while storing more wrong values.</li>
-        <li><strong>Which training method?</strong> Supersede reports one GRPO run. Memory-R1 compares PPO with GRPO.
-          Nobody had compared online RL with preference training (DPO) on the same writer, at multiple seeds.</li>
-        <li><strong>Can the test be gamed?</strong> In many synthetic setups the newest mention is always the current
-          value, so "keep the last thing you heard" is a perfect strategy. Supersede's own generator places the update
-          after the original, and frontier models solve it in context.</li>
-      </ul>
-      <p>The motivation was also personal. In earlier test runs on the FrontierMemory coding benchmark, generated memory
-        gave no gain over no memory at all, largely because the tasks left memory little room to help. StaleStream was
-        built as a setting where good memory <em>has</em> to matter. Section 5 places the project in the vocabulary of
-        Stanford CS329Z's lecture on agent memory architectures<sup><a href="#ref14">[14]</a></sup>: which kind of memory
-        it is, which design pattern it trains, and how it scores against the lecture's checklist for memory
-        benchmarks.</p>
-
-      <h2 id="environment">2. The Environment: StaleStream</h2>
-
-      <p>Each <strong>episode</strong> is a short stream of 3 or 4 sessions (2 during training). Every session holds
-        about 12 statements. Each statement is a dated claim from a named source, built from MQuAKE's<sup><a
-            href="#ref6">[6]</a></sup> counterfactual fact edits and then paraphrased by a language model so that no
-        simple pattern-matcher can parse it.</p>
-
-      <div class="flow">
-        Session 1 + empty memory<br>
-        ↓<br>
-        Writer rewrites memory (≤ 160 tokens)<br>
-        ↓<br>
-        Session 2 + previous memory (session 1 is gone)<br>
-        ↓<br>
-        Writer rewrites memory<br>
-        ↓<br>
-        … final session …<br>
-        ↓<br>
-        Frozen reader answers 8 questions from memory alone<br>
-        ↓<br>
-        Reward = fraction answered exactly right
+      <div class="stat-strip" aria-label="Headline metrics">
+        <div class="stat-item">
+          <div class="stat-value pos">+5.2 EM</div>
+          <div class="stat-label">GRPO over tuned prompt at 160 tokens</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value">+23.2 / +4.1</div>
+          <div class="stat-label">Stable fact vs. conflict gain</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value warn">0.38–0.40</div>
+          <div class="stat-label">Current share across all 6 fixes</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value">~0 transfer</div>
+          <div class="stat-label">LongMemEval-500 &amp; LoCoMo</div>
+        </div>
       </div>
 
-      <p>The key constraint is that the writer never sees past sessions again. Whatever it does not write down is gone.
-        Here is an illustrative episode, in the style of the generator's templates (real episodes are paraphrased):</p>
+      <p>An agent working across sessions needs a short memory it carries forward, and that memory breaks in predictable ways: facts change, outdated claims arrive late, sources disagree, and space runs out. StaleStream isolates that problem by training a <strong>Qwen3-1.7B</strong> writer (with LoRA) to rewrite a memory of <strong>at most 160 tokens</strong> after each session—rewarded solely by how many questions a separate, frozen <strong>Qwen3-4B</strong> reader answers correctly at the end.</p>
 
-      <div class="episode"><span class="tag">— Session 1 · Session date: March 5, 2023 —</span>
+      <!-- ===================== MAIN RESULT ===================== -->
+      <section id="main-result">
+        <h2>Main result: training beats a tuned prompt, and GRPO ≈ DPO</h2>
+        <p>We compared four training methods—GRPO, offline DPO, iterative DPO, and rejection-sampling fine-tuning (RFT)—starting from the same 1.7B model, matched at 9,600 reader-scored samples per seed, and evaluated across <strong>300 untouched fresh episodes</strong> (3 seeds per trained method, 3 runs per prompted baseline, two-level 95% bootstrap CIs).</p>
+
+        <figure class="fig">
+          <img src="figures/main_em.png" alt="Overall EM by arm and gain beyond the tuned prompt with two-level 95% CIs (V12)" />
+          <figcaption><strong>Figure 1.</strong> Left: exact-match accuracy on 300 fresh episodes (dots are individual seeds/runs). Right: gain over the length-tuned prompt <code>fit_terse</code> (0.383) with two-level 95% bootstrap intervals.</figcaption>
+        </figure>
+
+        <ul>
+          <li><strong>GRPO, offline DPO, and iterative DPO all beat the tuned prompt:</strong> GRPO gains <strong>+0.052</strong> <code>[+0.030, +0.075]</code> (0.434 vs 0.383), offline DPO <strong>+0.038</strong> <code>[+0.015, +0.060]</code>, and iterative DPO <strong>+0.033</strong> <code>[+0.014, +0.054]</code>. RFT—imitating the base model's own winners—does not beat the prompt (−0.011 <code>[−0.029, +0.007]</code>).</li>
+          <li><strong>GRPO is not significantly better than DPO:</strong> GRPO − offline DPO is +0.014 <code>[−0.008, +0.035]</code> and GRPO − iterDPO is +0.018 <code>[−0.001, +0.039]</code> on the training reader (and likewise on held-out Llama-3.1-8B).</li>
+          <li><strong>Self-answer GRPO (b1) doesn't beat the prompt:</strong> Replacing the separate 4B reader during training with the writer's own 1.7B model gives no significant difference from reader-in-loop (+0.016 <code>[−0.027, +0.068]</code>) and fails to beat <code>fit_terse</code> with any reader.</li>
+          <li><strong>Memory-matched pipelines:</strong> The 32B extraction pipeline reaches 0.768 only because it keeps an unbounded internal claim list until the final step. Held to the writer's 160-token state between sessions, a size-matched 1.7B pipeline drops to 0.24–0.33 (GRPO beats it by <strong>+0.102</strong>), and a 32B pipeline storing dates + sources drops to 0.347 (below GRPO by 0.088).</li>
+        </ul>
+      </section>
+
+      <!-- ===================== 1. SETUP ===================== -->
+      <section id="setup">
+        <h2>1. The setup</h2>
+        <p>Each evaluation episode is 3–4 sessions of ~12 paraphrased statements built from MQuAKE<sup><a href="#ref6">[6]</a></sup> counterfactual edits (2 sessions during training; 2,000 train, 300 val, 300 test, 300 fresh). After every session, the writer rewrites its memory from its previous memory and the new session alone; anything past 160 tokens is head-truncated and gone forever. An oracle memory fits under 160 tokens in 99.8% of episodes (median 128 tokens) and scores 0.980.</p>
+
+        <div class="episode"><span class="tag">— Session 1 · March 5, 2023 —</span>
 [Source-A, as of 2022-11-02] Lumen Dynamics is headquartered in Oslo.
-Source-C reports (as of 40 days ago): "LD Corp" is another name for Lumen Dynamics.
-As of Jan. 9, 2023, according to Source-B, the chairman of Halvorsen Group is Ingrid Moe.
-Source-D reports (as of 2023-02-20): the chairman of Halvorsen Group is Erik Lund.
-Source-D plans a longer feature on Halvorsen Group.            <span class="tag">← chatter, nothing to keep</span>
+Source-C reports (40 days ago): "LD Corp" is another name for Lumen Dynamics.
+As of Jan. 9, 2023 (Source-B): Halvorsen Group chairman is Ingrid Moe.
+Source-D reports (2023-02-20): Halvorsen Group chairman is Erik Lund.
+Source-D plans a longer feature on Halvorsen Group.              <span class="tag">← chatter</span>
 
-<span class="tag">— Session 2 · Session date: 2023/06/18 —</span>
-Source-B reports (as of 3 weeks ago): LD Corp is headquartered in Bergen.        <span class="tag">← alias + relative date</span>
-[Audit-Desk] Verified correction: the claim by Source-D that the chairman of Halvorsen Group is Erik Lund is false.
-                                                                      <span class="tag">← Source-D is unreliable</span>
-[Source-A, as of 2022-08-14] Lumen Dynamics is headquartered in Tromsø.     <span class="tag">← arrives late, but older</span>
+<span class="tag">— Session 2 · June 18, 2023 —</span>
+Source-B (3 weeks ago): LD Corp is headquartered in Bergen.      <span class="tag">← alias + relative date</span>
+[Audit-Desk] Source-D's claim about Erik Lund is false.          <span class="tag">← Source-D is unreliable</span>
+[Source-A, 2022-08-14] Lumen Dynamics is headquartered in Tromsø.<span class="tag">← late-arriving stale claim</span>
 
-<span class="tag">— Questions —</span>
-Where is Lumen Dynamics headquartered?   <span class="tag">gold: Bergen (latest date, not latest arrival)</span>
-Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (Source-D's later claim was retracted)</span>
-… 3 more conflict questions, 1 stable fact, 1 two-hop question, 1 whose answer is "unknown"</div>
+<span class="tag">— Final reader questions (8 per episode: 5 conflict, 1 stable, 1 multi-hop, 1 abstain) —</span>
+Where is Lumen Dynamics headquartered?  <span class="tag">gold: Bergen (latest date, not latest arrival)</span>
+Who chairs Halvorsen Group?             <span class="tag">gold: Ingrid Moe (Source-D retracted)</span></div>
 
-      <p>Every trap in that example is on purpose:</p>
-      <ul>
-        <li><strong>Facts change.</strong> A "conflict slot" gets two or three values over time. The current one is the
-          one with the <em>latest date</em>.</li>
-        <li><strong>Arrival order lies.</strong> In 37% of conflict slots, an older value is delivered <em>after</em>
-          the current one. "Keep the last thing you read" is wrong a third of the time.</li>
-        <li><strong>Dates are hard.</strong> About 40% are absolute (in five different formats), about 35% relative to
-          the session ("40 days ago"), and about 25% relative to another statement ("12 days after Source-A's
-          report").</li>
-        <li><strong>Names vary.</strong> Entities appear under aliases.</li>
-        <li><strong>One source lies.</strong> An "Audit-Desk" line reveals that one source made a false claim. Its other
-          claims should be distrusted too.</li>
-        <li><strong>Noise.</strong> About 25% of lines are chatter that mentions entities but states nothing useful.
-        </li>
-        <li><strong>No world-knowledge shortcut.</strong> The current value is the real-world one only about 45% of the
-          time, so the reader cannot answer from what it already knows.</li>
-      </ul>
+        <p>Three traps keep shortcuts from working: in <strong>37% of conflict slots</strong> an older value arrives after the current one (so "keep the newest mention" fails), dates mix absolute and cross-referenced formats (<em>"12 days after Source-A's report"</em>), and the current value matches real-world knowledge only ~45% of the time.</p>
 
-      <h3>The Eight Questions</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Category</th>
-            <th>Count</th>
-            <th>What it tests</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Conflict</td>
-            <td>5</td>
-            <td>Was the current value kept, and the outdated ones dropped?</td>
-          </tr>
-          <tr>
-            <td>Stable</td>
-            <td>1</td>
-            <td>A fact stated once that never changes. Pure retention.</td>
-          </tr>
-          <tr>
-            <td>Multi-hop</td>
-            <td>1</td>
-            <td>Two facts chained, where the first one changed.</td>
-          </tr>
-          <tr>
-            <td>Abstain</td>
-            <td>1</td>
-            <td>The right answer is "unknown": either never stated (type i) or only claimed by the unreliable source
-              (type ii).</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h3>Why 160 Tokens?</h3>
-      <p>The budget is set so that a perfect memory just fits: an oracle memory holding every current value takes a
-        median of 128 tokens and fits under 160 in 99.8% of episodes. A writer that keeps everything, or wastes space on
-        chatter and source tags, gets cut off. Anything past 160 tokens is simply deleted before the reader sees it.</p>
-
-      <h3>Data Splits</h3>
-      <p>2,000 training episodes, 300 validation (used for every tuning decision), 300 test, and 300
-        <strong>fresh</strong> episodes from a separately seeded generation that no decision ever touched. All headline
-        numbers come from fresh. The subjects of the asked facts never overlap between training and evaluation.</p>
-
-      <h2 id="methods">3. The Training Methods</h2>
-
-      <p>Every trained writer starts from the same Qwen3-1.7B with a small LoRA adapter (rank 16: small trainable matrices
-        added on top of frozen weights, which is what fits on two consumer GPUs), uses the same reward, and sees the same amount of data: 9,600 memories
-        scored by the reader per seed. The methods differ only in <em>how</em> they turn those scores into learning.</p>
-
-      <h3>GRPO (online reinforcement learning)<sup><a href="#ref12">[12]</a></sup></h3>
-      <p>For each training episode, the writer produces 8 different memories. Each is scored by the reader. Memories
-        that scored above the group's average are made more likely; those below are made less likely. Because the
-        writer is always learning from its own latest outputs, this is <em>on-policy</em>. 300 steps, 4 episodes per
-        step.</p>
-
-      <h3>Offline DPO (preference learning)<sup><a href="#ref13">[13]</a></sup></h3>
-      <p>First, the untrained writer generates a "bank" of memories, each scored by the reader. Then pairs are formed:
-        for the same input, a memory that scored clearly higher (by at least 3 of 8 questions) is "preferred" over one
-        that scored lower. DPO trains the model to prefer the winners. It never samples again during training.</p>
-
-      <h3>Iterative DPO</h3>
-      <p>The middle ground: three rounds of DPO, where each round builds a fresh bank from the <em>current</em> model.
-        It tests whether DPO's gap to GRPO is about being offline.</p>
-
-      <h3>RFT (rejection-sampling fine-tuning)</h3>
-      <p>From the same bank, keep only the best memory for each input (when it beats the average) and fine-tune on it
-        like ordinary supervised learning. The simplest "learn from your best attempts" baseline.</p>
-
-      <h3>Reference Points (Not Trained)</h3>
-      <ul>
-        <li><strong>Untrained writer:</strong> the base 1.7B with the writer prompt. EM 0.368 (3-run mean).</li>
-        <li><strong><code>fit_terse</code>:</strong> the same prompt plus a length instruction ("about 160 tokens; no
-          commentary or notes"), chosen on validation from three variants. EM 0.383 (3-run mean). This is the bar for
-          <em>"gain beyond just learning the format"</em>, and the main comparison throughout.</li>
-        <li><strong>Pipelines:</strong> an LLM extracts structured facts from each line and fixed rules resolve dates,
-          aliases and the audited source. With Qwen3-32B seeing the whole session (unbounded internal store), this
-          reaches 0.768.</li>
-        <li><strong>Oracle:</strong> a perfect memory, 0.980. <strong>No memory:</strong> 0.127 (almost all from
-          correctly answering "unknown").</li>
-      </ul>
-
-      <h3>How Results Are Compared</h3>
-      <p>The metric is <strong>exact match (EM)</strong>: the fraction of the 8 questions the reader answers exactly
-        right (after normalising case and known aliases). Every comparison gives a difference and a 95% confidence
-        interval from a <strong>two-level bootstrap</strong> over both seeds/runs (3 per trained method, 3 per prompted
-        baseline) and the 300 episodes. A difference counts only if its interval excludes zero; for stale-memory claims,
-        the seed ranges must not overlap.</p>
-
-      <hr style="margin: 40px 0; border: 1px solid #ddd;">
-      <h2 id="deep-dive">4. Findings</h2>
-
-      <main>
-
-        <!-- ===================== THE ROAD HERE ===================== -->
-        <section class="card">
-          <h2 id="road">The Road Here: Five Versions of the Test</h2>
-          <p>The current results come from version 4 of the environment. The earlier versions failed in instructive
-            ways, and each failure is why v4 looks the way it does.</p>
-
+        <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Version</th>
-                <th>What changed</th>
-                <th>Strongest non-trained arm</th>
-                <th>Gate</th>
+                <th>Method</th>
+                <th>How it uses the 9,600 scored samples / seed</th>
+                <th class="num">Fresh EM</th>
+                <th class="num">vs. <code>fit_terse</code></th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>v0</td>
-                <td>Templated statements</td>
-                <td>A regex resolver: 0.999 (= oracle)</td>
-                <td class="danger">Fail</td>
+                <td><strong>GRPO</strong><sup><a href="#ref12">[12]</a></sup></td>
+                <td>On-policy: 8 rollouts/episode, 300 steps, group-relative reward</td>
+                <td class="num"><strong>0.434</strong></td>
+                <td class="num pos">+0.052</td>
               </tr>
               <tr>
-                <td>v1</td>
-                <td>Every line paraphrased by an LLM; mixed date formats</td>
-                <td>Regex collapses to 0.078; prompted 4B 0.223</td>
-                <td>Pass, but only against weak baselines</td>
+                <td><strong>Offline DPO</strong><sup><a href="#ref13">[13]</a></sup></td>
+                <td>Pairs from a fixed base bank (reward gap ≥ 3/8), 3 epochs</td>
+                <td class="num">0.421</td>
+                <td class="num pos">+0.038</td>
               </tr>
               <tr>
-                <td>v2</td>
-                <td>More facts so the budget binds; conflict-focused questions; validation split</td>
-                <td>32B extraction + rules: 0.805 (gap 0.193)</td>
-                <td class="danger">Fail</td>
+                <td><strong>Iterative DPO</strong></td>
+                <td>3 rounds of DPO, each resampling from the current policy</td>
+                <td class="num">0.416</td>
+                <td class="num pos">+0.033</td>
               </tr>
               <tr>
-                <td>v3</td>
-                <td>Relative and cross-referenced dates</td>
-                <td>32B extraction with session context: 0.783 (gap 0.214)</td>
-                <td>Marginal pass</td>
+                <td><strong>RFT</strong></td>
+                <td>SFT on each state's highest-reward candidate above mean</td>
+                <td class="num">0.372</td>
+                <td class="num">−0.011 (n.s.)</td>
               </tr>
               <tr>
-                <td><strong>v4</strong></td>
-                <td>Randomised update direction, stable facts, chatter, multi-hop, abstention</td>
-                <td>32B extraction with session context: 0.768 (gap 0.211 [0.191, 0.234])</td>
-                <td><strong>Marginal pass</strong></td>
+                <td><code>fit_terse</code></td>
+                <td>Untrained 1.7B + validation-tuned length instruction (3 runs)</td>
+                <td class="num">0.383</td>
+                <td class="num">ref</td>
+              </tr>
+              <tr>
+                <td><code>untrained</code></td>
+                <td>Untrained 1.7B with base writer prompt (3 runs)</td>
+                <td class="num">0.368</td>
+                <td class="num">−0.014 (n.s.)</td>
               </tr>
             </tbody>
           </table>
+        </div>
 
-          <p>The pattern across v0–v3 is worth stating plainly: <strong>every structured conflict added was largely
-              solvable by a large model that parses each line with context, followed by fixed rules</strong>. Paraphrasing
-            killed the regex. Bigger budgets and conflict questions were handled by a 32B extractor. Only cross-referenced
-            dates ("12 days after Source-A's report") kept the gap above 20 points, and only barely. v4 passes the same
-            way, with the confidence interval touching the threshold.</p>
-
-          <h3>What the v3 Rounds Taught</h3>
-          <p>Before v4 there were two days of training on v3, with full fine-tuning on two A30 GPUs. These numbers are
-            superseded (see below), but the lessons shaped v4.</p>
-          <ul>
-            <li><strong>GRPO learned; nothing else did at first.</strong> GRPO lifted the 1.7B writer from 0.211 to 0.292
-              test EM (3 seeds, every seed's interval above zero). Single-seed RFT, DPO and on-policy self-distillation
-              stayed within ±0.04 of the untrained writer. Those DPO and RFT runs were untuned, which is why v4 gives every
-              method its own learning-rate grid.</li>
-            <li><strong>Self-distillation collapsed.</strong> When the teacher is the model itself with hints, a
-              degenerating student drags the teacher down with it: reward fell from 0.20 to 0.004 in 50 steps. A frozen
-              teacher fixed the collapse but taught nothing, because the hinted teacher wrote no better memories than the
-              student (0.196 vs 0.194). The bottleneck was compression, not missing information.</li>
-            <li><strong>RL inside a pipeline beat RL end to end.</strong> Training the 1.7B as a line-by-line
-              <em>extractor</em> feeding fixed rules reached 0.691, far above the GRPO writer (0.292), mostly by learning
-              to output valid relation labels (63% → 97%).</li>
-            <li><strong>A metric bug hid a real result.</strong> The date-accuracy metric could never score relative or
-              cross-referenced dates as correct, so "GRPO doesn't learn dates" was an artifact. Fixed, it showed GRPO
-              raising date-driven conflict resolution from 0.69 to 0.83.</li>
-          </ul>
-
-          <h3>The Audit That Reset Everything</h3>
-          <p>On November 17 an audit of the whole pipeline found problems serious enough to restart the core
-            experiments:</p>
-          <ul>
-            <li><strong>A world-knowledge shortcut.</strong> In v0–v3 the real-world fact was <em>always</em> the
-              earliest, outdated claim. A reader that knew the true fact could spot the stale one. v4 randomises the
-              direction.</li>
-            <li><strong>A leaky prompt.</strong> The writer prompt's example fact was copied into 99% of memories.</li>
-            <li><strong>Training on text that is never read.</strong> The loss covered output past the 160-token cut,
-              which never affects the reward.</li>
-            <li><strong>No fresh test.</strong> The test split had informed earlier decisions, so a new
-              <em>fresh</em> split was created that nothing would ever touch.</li>
-          </ul>
-          <p>The same night, the cluster's scratch disk was wiped. Every paraphrased episode, run trace and checkpoint
-            from v0–v3 was lost. The raw episodes regenerated byte for byte from the committed code, but the earlier
-            numbers can no longer be re-verified, so they stand only as history. The core was re-run from scratch on v4
-            with LoRA and three seeds, first on rented L40S GPUs and then, after that workspace was shut down mid-run,
-            on two local RTX 3090s, where every reported number was produced.</p>
-
-          <div class="verdict-box">
-            <h3>Why this matters for reading the results</h3>
-            <p>Every v4 number below was produced after the audit fixes, on a split nobody tuned against, with three
-              seeds per method and the decision rules written down before the runs. The marginal gate is also a
-              finding: <strong>a 32B model with fixed rules still beats every trained 1.7B writer by about 0.33</strong>.
-              This project measures what training buys a small writer, not whether it can match a big pipeline.</p>
+        <details class="deep-dive" id="road">
+          <summary>The road to v4: five versions of the test &amp; the November 17 audit</summary>
+          <div class="deep-body">
+            <p>Before training, the environment had to pass a <strong>headroom gate</strong> (oracle ≥ 0.90, best non-trained pipeline at least 0.20 below it). Every structured conflict we added in v0–v3 was largely solved by a 32B line extractor + fixed rules; only cross-referenced dates kept the gap above 0.20 (v4: 0.980 vs 0.768, gap 0.211 <code>[0.191, 0.234]</code>).</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Ver.</th>
+                    <th>What changed</th>
+                    <th>Strongest non-trained arm</th>
+                    <th>Gate</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>v0</td><td>Templated statements</td><td>Regex resolver: 0.999</td><td class="neg">Fail</td></tr>
+                  <tr><td>v1</td><td>LLM paraphrasing, mixed dates</td><td>Regex 0.078; prompted 4B 0.223</td><td>Weak pass</td></tr>
+                  <tr><td>v2</td><td>Tighter budget, conflict focus</td><td>32B extraction + rules: 0.805</td><td class="neg">Fail</td></tr>
+                  <tr><td>v3</td><td>Relative &amp; cross-referenced dates</td><td>32B + session context: 0.783</td><td>Marginal</td></tr>
+                  <tr><td><strong>v4</strong></td><td>Randomised update direction, stable, multi-hop, abstain</td><td>32B + session context: 0.768</td><td><strong>Marginal</strong></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>On November 17, a pipeline audit caught four flaws—a world-knowledge shortcut (the real-world fact was always stale in v0–v3), a leaky prompt example copied into 99% of memories, loss computed past the 160-token cut, and no untouched test split—and a scratch-disk wipe destroyed v0–v3 traces the same night. Everything reported here was rebuilt from scratch on v4 with LoRA across 3 seeds on local RTX 3090s.</p>
           </div>
-        </section>
+        </details>
 
-        <!-- ===================== EXP 1 ===================== -->
-        <section class="card">
-          <h2 id="exp1">Exp. 1: Does Training Beat a Good Prompt?</h2>
-          <p>Each method's learning rate was picked on validation at seed 0, then seeds 1 and 2 were run at that setting.
-            Everything below is on the 300 fresh episodes, read by the training reader (Qwen3-4B), with prompted baselines
-            run three times (V12).</p>
-
-          <div class="figure">
-            <img src="figures/main_em.png" alt="Overall EM by arm and difference from fit_terse (V12)">
+        <details class="deep-dive" id="lineage">
+          <summary>Where StaleStream sits in the agent-memory literature</summary>
+          <div class="deep-body">
+            <p>Agent memory has progressed from raw retrieval (BM25/embeddings, which returns both old and new facts without adjudicating them), to prompted self-editing stores (<strong>MemGPT</strong><sup><a href="#ref1">[1]</a></sup>), to RL-trained managers: <strong>Memory-R1</strong><sup><a href="#ref2">[2]</a></sup>, <strong>MemAgent</strong><sup><a href="#ref3">[3]</a></sup>, <strong>Mem-α</strong><sup><a href="#ref4">[4]</a></sup> (which leaves conflicts out), <strong>Supersede</strong><sup><a href="#ref5">[5]</a></sup> (GRPO on a 3B model answering from its own 300-char notes, where updates always arrive after the original), <strong>Hy-Memory</strong><sup><a href="#ref10">[10]</a></sup>, and <strong>Accept Changes, Reject Attacks</strong><sup><a href="#ref11">[11]</a></sup>. Concurrent <strong>StaleBench</strong><sup><a href="#ref19">[19]</a></sup> diagnoses the same staleness gap from the retrieval side.</p>
+            <div class="mermaid">
+              graph TD
+                P[Agents need cross-session memory]
+                P --> RAG[Retrieval over raw logs]
+                P --> MG[Prompted bounded memory: MemGPT]
+                MG --> MR1[Memory-R1: RL ops]
+                MG --> MA[MemAgent: RL rewrite]
+                MG --> MAL[Mem-α: RL, no conflicts]
+                MA --> SUP[Supersede 2026: GRPO]
+                MR1 --> HY[Hy-Memory 2026: RL QA]
+                MAL --> ACR[Accept Changes, Reject Attacks]
+                SUP --> SS["StaleStream (this project)<br/>frozen reader, 4 methods, 3 seeds"]
+                HY --> SS
+                RAG --> BENCH[LongMemEval · FactConsolidation · LoCoMo · MemPoison]
+                BENCH --> SS
+                classDef focus fill:#eaf1f7,stroke:#2a78d6,stroke-width:2px,color:#1c1b19;
+                class SS focus;
+            </div>
           </div>
-          <div class="fig-caption"><strong>Figure 2:</strong> Left: EM per arm (dots are the three seeds/runs). Right:
-            gain over <code>fit_terse</code> with two-level 95% intervals.</div>
+        </details>
+      </section>
 
+      <!-- ===================== 2. WHAT WAS LEARNED ===================== -->
+      <section id="what-learned">
+        <h2>2. Retention, not conflict resolution</h2>
+        <p>Splitting overall accuracy by question category shows where every point of the gain actually comes from.</p>
+
+        <figure class="fig">
+          <img src="figures/per_category.png" alt="EM by question category across arms on v4 fresh (V12)" />
+          <figcaption><strong>Figure 2.</strong> Exact match by question type (fresh split, Qwen3-4B reader, 3-seed / 3-run means). Stable facts explain almost the entire lead.</figcaption>
+        </figure>
+
+        <ul>
+          <li><strong>Stable facts drive the win:</strong> Against <code>fit_terse</code>, GRPO gains <strong>+0.232</strong> on stable facts (0.917 vs 0.684) and only <strong>+0.041</strong> on conflict questions (0.304 vs 0.263). Stable facts are also the only category where GRPO separates from DPO (+0.121) and iterDPO (+0.136).</li>
+          <li><strong>Ordering beats brevity:</strong> GRPO writes the exact same raw length as the untrained writer (238 vs 240 tokens/session), but raises gold-value survival before the 160-token cut from 0.803–0.804 (untrained) and 0.877–0.878 (<code>fit_terse</code>) to <strong>0.889–0.962</strong>.</li>
+          <li><strong>Precision never improves:</strong> String-matching the stored memories shows coverage rising (0.35–0.39 → 0.46–0.50) right alongside stale content (0.19–0.23 → 0.25–0.27), leaving precision flat at 0.55–0.59.</li>
+          <li><strong>Abstention gets worse:</strong> On questions where only the unreliable source spoke (type ii), correct abstention drops from 0.66–0.69 (<code>fit_terse</code>) to <strong>0.51–0.53</strong> across all three trained arms—80–86% of wrong answers repeat the unreliable source's claim.</li>
+        </ul>
+
+        <div class="takeaway">
+          <span class="takeaway-label">Takeaway</span>
+          <p>Training taught the 1.7B writer <strong>cut-aware packing of stable facts</strong>, not how to adjudicate conflicts or filter an unreliable source. (A closed-book probe rules out a world-knowledge shortcut: GRPO's conflict gain is +0.042 on known facts and +0.040 on unknown ones.)</p>
+        </div>
+      </section>
+
+      <!-- ===================== 3. STALENESS ===================== -->
+      <section id="staleness">
+        <h2>3. Training makes staleness worse</h2>
+        <p>We expected downstream accuracy reward to teach the writer to drop superseded values. Inspecting what the memories actually store across 1,500 conflict slots shows the opposite: <strong>every training method that gains EM also keeps more stale values</strong>.</p>
+
+        <figure class="fig">
+          <img src="figures/stale_split.png" alt="Stale-only slots, superseded answers, and late-stale overwrites per arm and seed" />
+          <figcaption><strong>Figure 3.</strong> Validation conflict slots (1,500 per arm). Dots are individual seeds, vertical ticks are 3-seed means, horizontal lines are seed ranges. On late-stale overwrites (right), seeds of the same method disagree more than methods do.</figcaption>
+        </figure>
+
+        <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Comparison</th>
-                <th>Δ EM [95% CI]</th>
-                <th>Verdict</th>
+                <th>Memory state (conflict slot)</th>
+                <th class="num">GRPO (s0)</th>
+                <th class="num"><code>fit_terse</code></th>
+                <th class="num">Untrained</th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>GRPO − tuned prompt (<code>fit_terse</code>)</td>
-                <td class="highlight">+0.052 [+0.030, +0.075]</td>
-                <td>Higher</td>
-              </tr>
-              <tr>
-                <td>Offline DPO − tuned prompt</td>
-                <td>+0.038 [+0.015, +0.060]</td>
-                <td>Higher</td>
-              </tr>
-              <tr>
-                <td>Iterative DPO − tuned prompt</td>
-                <td>+0.033 [+0.014, +0.054]</td>
-                <td>Higher</td>
-              </tr>
-              <tr>
-                <td>RFT − tuned prompt</td>
-                <td>−0.011 [−0.029, +0.007]</td>
-                <td>No difference</td>
-              </tr>
-              <tr>
-                <td>GRPO − untrained</td>
-                <td>+0.066 [+0.045, +0.088]</td>
-                <td>Higher</td>
-              </tr>
-              <tr>
-                <td>GRPO − offline DPO / iterDPO</td>
-                <td>+0.014 [−0.008, +0.035] / +0.018 [−0.001, +0.039]</td>
-                <td>No significant difference</td>
-              </tr>
+              <tr><td><strong>Stale-only</strong> (outdated/unreliable only)</td><td class="num neg">0.379</td><td class="num">0.304</td><td class="num">0.268</td></tr>
+              <tr><td>Current-only</td><td class="num">0.254</td><td class="num">0.221</td><td class="num">0.181</td></tr>
+              <tr><td>Both values, unmarked / dated</td><td class="num">0.069 / 0.008</td><td class="num">0.079 / 0.013</td><td class="num">0.047 / 0.010</td></tr>
+              <tr><td>Neither (dropped)</td><td class="num">0.289</td><td class="num">0.383</td><td class="num">0.494</td></tr>
             </tbody>
           </table>
+        </div>
 
-          <ul>
-            <li><strong>Pairs and groups work; imitating winners alone doesn't.</strong> RFT stays at the prompt's level
-              (0.372), while GRPO (0.434), offline DPO (0.421), and iterative DPO (0.416) all beat <code>fit_terse</code>
-              (0.383) with overlapping seed ranges.</li>
-            <li><strong>Self-answer GRPO (b1):</strong> Replacing the separate 4B reader in training with the writer's
-              own 1.7B model gives no significant difference from reader-in-loop (+0.016 [−0.027, +0.068]) and fails to
-              beat <code>fit_terse</code> with any reader.</li>
-            <li><strong>Fair 160-token pipeline check:</strong> The 32B pipeline scores 0.768 because it keeps an
-              unbounded internal store until the end. Held to the writer's 160-token state between sessions, a
-              size-matched 1.7B pipeline drops to 0.24–0.33 (GRPO beats it by <strong>+0.102</strong>), and a 32B
-              pipeline storing dates + sources drops to 0.347 (below GRPO by 0.088).</li>
-          </ul>
+        <p>Compared to <code>fit_terse</code>, GRPO rescues ~9 points of slots from being dropped—only ~3 land in <em>current-only</em>, while ~8 land in <em>stale-only</em> (where the reader scores 0.7%). On the fresh split, GRPO's stale-only share is 0.335–0.383 vs 0.313–0.323 for <code>fit_terse</code> (non-overlapping ranges). And writers almost never store dated histories (≤ 1.3% of slots).</p>
 
-          <div class="verdict-box">
-            <h3>Finding</h3>
-            <p>Within a fixed 160-token memory, <strong>GRPO, offline DPO and iterative DPO beat a tuned prompt by 3–5
-                points</strong>; RFT does not, and GRPO is <strong>not significantly better than either DPO
-                variant</strong>. Every trained 1.7B writer beats size-matched 1.7B pipelines (+0.102) while remaining far
-              below unbounded 32B extraction (0.768).</p>
-          </div>
-        </section>
+        <div class="takeaway warn">
+          <span class="takeaway-label">Negative result</span>
+          <p><strong>Staleness rises with retention, not with RL per se.</strong> When the untrained writer is given 1,024 tokens in Section 5, its stale share climbs right into the trained writers' range too. Keeping more of the stream without resolving dates keeps more stale claims along with it.</p>
+        </div>
+      </section>
 
-        <!-- ===================== EXP 2 ===================== -->
-        <section class="card">
-          <h2 id="exp2">Exp. 2: What Did the Writers Learn?</h2>
-          <p>Breaking exact match down by question type shows where every point of the gain actually comes from.</p>
+      <!-- ===================== 4. SIX FIXES ===================== -->
+      <section id="fixes">
+        <h2>4. Six attempts to fix staleness—all flat</h2>
+        <p>If plain exact match doesn't penalise stale answers enough, what if we reshape the reward or give the writer explicit overwrite commands? We trained <strong>five GRPO reward variants</strong> and an <strong>operations writer</strong> at three seeds each, with preregistered readout rules.</p>
 
-          <div class="figure">
-            <img src="figures/per_category.png" alt="EM by question category (V12)">
-          </div>
-          <div class="fig-caption"><strong>Figure 3:</strong> EM by question category, fresh split (3-seed means for
-            trained methods, 3-run means for prompted baselines).</div>
+        <figure class="fig">
+          <img src="figures/reward_variants.svg" alt="Six GRPO reward variants showing superseded vs unknown trade-off and flat current-among-committed share" />
+          <figcaption><strong>Figure 4.</strong> Fresh-split 3-seed means across six GRPO reward configs. Left: superseded answers drop only as "unknown" answers climb. Right: when the writer commits to a value, the probability it is current stays glued at 0.38–0.40.</figcaption>
+        </figure>
 
-          <ul>
-            <li><strong>Retention, not conflict resolution:</strong> Against <code>fit_terse</code>, GRPO gains
-              <strong>+0.232 on stable facts</strong> (0.917 vs 0.684) and only <strong>+0.041 on conflicts</strong>
-              (0.304 vs 0.263). Stable facts are also the only category where GRPO separates from DPO (+0.121) and
-              iterDPO (+0.136).</li>
-            <li><strong>Ordering beats brevity:</strong> GRPO writes the same raw length as the untrained writer (238 vs
-              240 tokens/session), but raises gold-value survival through the 160-token cut from 0.803–0.804 (untrained)
-              and 0.877–0.878 (<code>fit_terse</code>) to <strong>0.889–0.962</strong>. It learned what to put first.</li>
-            <li><strong>Inside the memory, precision stays flat:</strong> String-matching the final memories shows
-              coverage rising (0.35–0.39 → 0.46–0.50) alongside stale content (0.19–0.23 → 0.25–0.27); precision never
-              moves (0.55–0.59).</li>
-            <li><strong>The abstention cost:</strong> On questions where only the unreliable source spoke (type ii),
-              correct abstention drops from 0.66–0.69 (<code>fit_terse</code>) to <strong>0.51–0.53</strong> across all
-              three trained methods, with 80–86% of wrong answers echoing the unreliable claim. Never-stated facts
-              (type i) hold steady for GRPO (0.862 vs 0.840–0.853).</li>
-          </ul>
+        <ul>
+          <li><strong>Stale-answer penalties (λ = 0.25, 0.5, 1.0):</strong> Scoring a superseded answer as −λ cut stale answers monotonically (0.353 → 0.163 at λ = 1.0), but only by driving "unknown" from 22.5% to <strong>60.5%</strong> (up to 78.7% on seed 2) and tanking overall EM by −0.106. Two λ = 1.0 seeds fell below the untrained writer.</li>
+          <li><strong>Partial credit for "unknown" (+0.25):</strong> Moved the trade-off the same way (lower EM −0.034, no longer above <code>fit_terse</code>) while leaving current-among-committed at 0.383.</li>
+          <li><strong>Repetition penalty (0.5):</strong> The one clean reward win—it cut GRPO's duplicate-line share to ≤ 0.043 even at 1,024 tokens at zero EM cost (−0.002), though it did not help staleness.</li>
+          <li><strong>Explicit operations writer (<code>SET</code> / <code>DEL</code> / <code>NOTE</code>):</strong> Programmatic key-value edits made staleness <em>worse</em> (val stale-only 0.389–0.414 vs 0.340–0.379 free-form). Training taught it to issue <em>fewer</em> updates (0.8–1.3 vs 1.7 untrained), almost no deletes (0.02–0.09 vs 0.33), and 5–8 free-text <code>NOTE</code>s per session that got cut off.</li>
+        </ul>
 
-          <div class="verdict-box">
-            <h3>Finding</h3>
-            <p><strong>Training learned stable-fact retention via cut-aware ordering—not conflict resolution.</strong>
-              Trained writers keep more of everything, including claims from the unreliable source. (A closed-book probe
-              also rules out a world-knowledge shortcut: GRPO's conflict gain is +0.042 on known facts and +0.040 on
-              unknown ones.)</p>
-          </div>
-        </section>
+        <div class="takeaway warn">
+          <span class="takeaway-label">Takeaway: caution, not resolution</span>
+          <p>Making stale answers costly just makes answering costly. Across all six interventions, <strong>current-among-committed never broke 0.40</strong>—showing that end-of-episode answer accuracy lacks enough credit assignment to teach belief revision at 1.7B.</p>
+        </div>
+      </section>
 
-        <!-- ===================== EXP 3 ===================== -->
-        <section class="card">
-          <h2 id="exp3">Exp. 3: The Staleness Problem</h2>
-          <p>The proposal's working hypothesis was that a writer trained on answer accuracy would learn to drop outdated
-            values, since a stale value can only lose points. We measured this directly on the validation split, 1,500
-            conflict slots per arm. For each slot, the final memory falls into one of five classes:</p>
+      <!-- ===================== 5. BUDGET ===================== -->
+      <section id="budget">
+        <h2>5. Relax the budget, and the untrained writer catches up</h2>
+        <p>Because trained writers win by putting stable facts before the 160-token cut, we re-evaluated every writer—unchanged—at 512 and 1,024 tokens (plus an extended 80 → 1,280 sweep, with prompted baselines run three times).</p>
 
-          <table>
-            <thead>
-              <tr>
-                <th>Class</th>
-                <th>Meaning</th>
-                <th>GRPO (seed 0)</th>
-                <th>Tuned prompt</th>
-                <th>Untrained</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>Stale-only</strong></td>
-                <td>An outdated or unreliable value is stored, the current one is not</td>
-                <td class="danger">0.379</td>
-                <td>0.304</td>
-                <td>0.268</td>
-              </tr>
-              <tr>
-                <td>Both, with dates</td>
-                <td>Both values, each marked with when it was true</td>
-                <td>0.008</td>
-                <td>0.013</td>
-                <td>0.010</td>
-              </tr>
-              <tr>
-                <td>Both, unmarked</td>
-                <td>Both values, nothing says which is current</td>
-                <td>0.069</td>
-                <td>0.079</td>
-                <td>0.047</td>
-              </tr>
-              <tr>
-                <td>Current-only</td>
-                <td>The right answer and nothing else</td>
-                <td>0.254</td>
-                <td>0.221</td>
-                <td>0.181</td>
-              </tr>
-              <tr>
-                <td>Neither</td>
-                <td>The fact was dropped entirely</td>
-                <td>0.289</td>
-                <td>0.383</td>
-                <td>0.494</td>
-              </tr>
-            </tbody>
-          </table>
+        <figure class="fig">
+          <img src="figures/budget_sweep.png" alt="Fresh EM at 160, 512, and 1024 token budgets (V12)" />
+          <figcaption><strong>Figure 5.</strong> Fresh EM with Qwen3-4B when the memory cut is relaxed without retraining (3-seed / 3-run means and individual points).</figcaption>
+        </figure>
 
-          <p>Read the "Neither" row first. Compared with the tuned prompt, GRPO rescues about 9 points of slots from being
-            forgotten. But only about 3 of those land in "current-only". About 8 land in <strong>"stale-only"</strong>, a
-            memory error where the reader answers correctly 0.7% of the time. The rise is larger when the outdated value
-            arrived after the current one (0.44 vs 0.34 for the prompt). And the writers almost never keep a dated
-            history ("both, with dates" stays at or below 1.3%), which would be the principled way to handle
-            uncertainty.</p>
-
-          <div class="figure">
-            <img src="figures/stale_split.png" alt="Stale measures per arm and seed">
-          </div>
-          <div class="fig-caption"><strong>Figure 4:</strong> Stale measures on validation. Dots are seeds, the black tick
-            the 3-seed mean, the line the seed range.</div>
-
-          <p>At three seeds, every method that gained accuracy also gained staleness. Stale-only share per seed is
-            0.379 / 0.340 / 0.375 for GRPO, 0.375 / 0.361 / 0.329 for DPO and 0.339 / 0.347 / 0.422 for iterative DPO,
-            against 0.304 for the prompt. RFT, the one method that did <em>not</em> gain accuracy, stays at the prompt's
-            level (0.268–0.286).</p>
-          <p>The third panel asks a sharper question: when an old value arrives after the current one, and memory holds
-            only the current value, does the writer overwrite it? Here <strong>seeds of the same method disagree more
-              than methods do</strong>. GRPO's seeds range from 0.119 to 0.457. One GRPO seed learned to protect the
-            current value; another learned the opposite. No method differs consistently from another.</p>
-
-          <div class="verdict-box fatal">
-            <h3>Finding: training increases staleness</h3>
-            <p>The hypothesis that RL teaches the writer to drop stale values is <strong>not supported</strong>. Trained
-              writers keep more facts, and the extra facts include outdated ones in roughly the proportion they appear in
-              the stream. A later budget experiment (Exp. 5) supports this reading: when the untrained writer is simply
-              given more room, its stale share rises into the trained methods' range too. <strong>Staleness comes with
-                retention, not with training as such.</strong></p>
-          </div>
-        </section>
-
-        <!-- ===================== EXP 4 ===================== -->
-        <section class="card">
-          <h2 id="exp4">Exp. 4: Six Attempts to Fix Staleness</h2>
-          <p>If plain accuracy does not punish stale values enough, what if we reshape the reward—or give the writer an
-            explicit overwrite tool? We trained <strong>five reward variants</strong> and an <strong>operations
-              writer</strong> with GRPO at three seeds each, with decision rules fixed in advance.</p>
-
-          <div class="figure">
-            <img src="figures/reward_variants.svg" alt="Six GRPO reward variants: superseded vs unknown answers and flat current-among-committed share">
-          </div>
-          <div class="fig-caption"><strong>Figure 5:</strong> Across every GRPO reward variant (3-seed means, fresh
-            split), superseded answers drop only as "unknown" answers rise. Among answers that commit, the share that is
-            current stays pinned at 0.38–0.40.</div>
-
-          <ul>
-            <li><strong>Stale-answer penalties (λ = 0.25, 0.5, 1.0):</strong> Scoring a superseded answer as −λ instead
-              of 0 lowered stale answers monotonically (0.353 → 0.163 at λ = 1.0), but only by driving "unknown" up from
-              22.5% to <strong>60.5%</strong> (up to 78.7% on seed 2) and collapsing overall EM by −0.106. Two λ = 1.0
-              seeds fell below the untrained writer.</li>
-            <li><strong>Partial credit for "unknown" (+0.25):</strong> Moved the means the exact same way (more
-              "unknown", lower EM −0.034, no longer above <code>fit_terse</code>) and left current-among-committed flat
-              at 0.383.</li>
-            <li><strong>Repetition penalty (0.5):</strong> The one clean reward win—it cut duplicated lines to ≤ 0.043
-              even at 1,024 tokens at zero EM cost (−0.002), though it did not reduce staleness.</li>
-            <li><strong>Explicit operations writer (<code>SET</code> / <code>DEL</code> / <code>NOTE</code>):</strong>
-              Replacing free-text rewrites with programmatic key-value edits made staleness <em>worse</em> (val
-              stale-only 0.389–0.414 vs 0.340–0.379 for free-form GRPO). Training taught it to issue <em>fewer</em>
-              updates (0.8–1.3 vs 1.7 untrained), almost no deletes (0.02–0.09 vs 0.33), and 5–8 free-text
-              <code>NOTE</code>s per session that got cut off.</li>
-          </ul>
-
-          <div class="verdict-box">
-            <h3>Finding: caution, not resolution</h3>
-            <p>Across five reward designs and an explicit overwrite mechanism, <strong>none raised current-among-committed
-                accuracy above 0.40</strong>. Making stale answers costly just makes answering costly; teaching belief
-              revision requires a signal that directly rewards keeping the current value over a late-arriving stale one.</p>
-          </div>
-        </section>
-
-        <!-- ===================== EXP 5 ===================== -->
-        <section class="card">
-          <h2 id="exp5">Exp. 5: Is the Gain Just the Budget?</h2>
-          <p>Exp. 2 showed that trained writers win by putting important content before the 160-token cut. So what if
-            the cut is relaxed? We re-ran every writer, unchanged, at 512 and 1,024 tokens (and extended the sweep from
-            80 to 1,280 tokens, with prompted baselines at three runs).</p>
-
-          <div class="figure">
-            <img src="figures/budget_sweep.png" alt="EM at 160, 512 and 1024 token budgets (V12)">
-          </div>
-          <div class="fig-caption"><strong>Figure 6:</strong> Fresh EM at three memory budgets (V12, 3-run prompted
-            baselines), writers trained at 160 and not retrained.</div>
-
+        <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Budget</th>
-                <th>Untrained</th>
-                <th><code>fit_terse</code></th>
-                <th>GRPO</th>
-                <th>GRPO − untrained</th>
-                <th>GRPO − <code>fit_terse</code></th>
+                <th class="num">Untrained</th>
+                <th class="num"><code>fit_terse</code></th>
+                <th class="num">GRPO</th>
+                <th class="num">GRPO − untrained</th>
+                <th class="num">GRPO − <code>fit_terse</code></th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>160</td>
-                <td>0.368</td>
-                <td>0.383</td>
-                <td>0.434</td>
-                <td>+0.066 [+0.045, +0.088]</td>
-                <td>+0.052 [+0.030, +0.075]</td>
-              </tr>
-              <tr>
-                <td>512</td>
-                <td>0.438</td>
-                <td>0.415</td>
-                <td>0.449</td>
-                <td class="danger">+0.011 [−0.015, +0.037]</td>
-                <td>+0.034 [+0.009, +0.059]</td>
-              </tr>
-              <tr>
-                <td>1,024</td>
-                <td>0.440</td>
-                <td>0.420</td>
-                <td>0.447</td>
-                <td class="danger">+0.008 [−0.019, +0.035]</td>
-                <td>+0.028 [+0.001, +0.054]</td>
-              </tr>
+              <tr><td>160</td><td class="num">0.368</td><td class="num">0.383</td><td class="num">0.434</td><td class="num pos">+0.066 [+0.045, +0.088]</td><td class="num pos">+0.052 [+0.030, +0.075]</td></tr>
+              <tr><td>512</td><td class="num">0.438</td><td class="num">0.415</td><td class="num">0.449</td><td class="num neg">+0.011 [−0.015, +0.037]</td><td class="num pos">+0.034 [+0.009, +0.059]</td></tr>
+              <tr><td>1,024</td><td class="num">0.440</td><td class="num">0.420</td><td class="num">0.447</td><td class="num neg">+0.008 [−0.019, +0.035]</td><td class="num pos">+0.028 [+0.001, +0.054]</td></tr>
             </tbody>
           </table>
+        </div>
 
-          <ul>
-            <li><strong>The untrained edge is a binding-budget effect:</strong> With room to spare, the untrained writer
-              jumps ~7 points and catches GRPO on <strong>both</strong> readers—Qwen3-4B (+0.011 / +0.008) and Phi-3.5
-              parsed (+0.022 [−0.004, +0.049] at 512, +0.023 at 1,024, V12). Across an extended 80 → 1,280 sweep,
-              GRPO − <code>fit_terse</code> stays positive on Qwen3-4B (+0.059 at 80 down to +0.028 at 1,280).</li>
-            <li><strong>GRPO loops past its training cut:</strong> Given room to generate, two of three GRPO seeds fill
-              45–79% of lines with duplicates (0.85 correct values per 100 tokens at 1,024 vs 2.0–2.1 for DPO). Adding
-              the repetition penalty from Exp. 4 fixes the looping completely (≤ 0.043 duplicate share) at zero EM cost.
-            </li>
-          </ul>
-
-          <div class="verdict-box">
-            <h3>Finding</h3>
-            <p><strong>Training buys prioritisation under a tight cut.</strong> Relax the budget without retraining and
-              the untrained writer catches GRPO under both readers, while unpenalised GRPO wastes extra space on
-              repetition.</p>
-          </div>
-        </section>
-
-        <!-- ===================== EXP 6 ===================== -->
-        <section class="card">
-          <h2 id="exp6">Exp. 6: New Readers, Writer Size &amp; Longer Streams</h2>
-          <p>To check whether the gain is a quirk of the training reader, writer size, or 2-session training length, we
-            evaluated the frozen memories across three held-out readers, prompted writers up to 8B (S1), and streams up
-            to 20 sessions—all without retraining.</p>
-
-          <div class="figure">
-            <img src="figures/readers_and_size.svg" alt="Gain over fit_terse across 4 readers and S1 writer size gate">
-          </div>
-          <div class="fig-caption"><strong>Figure 7:</strong> Left: gain over <code>fit_terse</code> across four readers
-            (V12, two-level 95% CIs; hollow dots cross zero). Right: S1 writer-size gate comparing 0.6B–8B prompted
-            writers against trained 1.7B GRPO on overall and conflict EM.</div>
-
-          <ul>
-            <li><strong>Held-out readers:</strong> GRPO's lead over <code>fit_terse</code> survives every reader
-              (+0.052 Qwen3-4B, +0.050 Phi-3.5 parsed, +0.064 Qwen3-32B, +0.044 Llama-3.1-8B). Both DPO variants hold on
-              Qwen3-32B and Llama-3.1-8B but lose significance on Phi-3.5; only Qwen3-32B puts GRPO significantly above
-              both DPOs.</li>
-            <li><strong>Writer size gate (S1):</strong> Scaling a prompted writer from 0.6B → 8B helps on conflicts: an
-              <strong>8B terse writer matches 1.7B GRPO on conflicts</strong> (0.307 vs 0.304, +0.003 [−0.037, +0.043]),
-              yet stays significantly below GRPO overall (−0.049 [−0.073, −0.025]) because GRPO retains far more stable
-              facts.</li>
-            <li><strong>Longer streams (8 / 12 / 20 sessions):</strong> With up to 48 conflict slots squeezed through
-              the same 160-token cap, every arm drops, but GRPO keeps its full lead over <code>fit_terse</code> at every
-              length: <strong>+0.061 / +0.060 / +0.065</strong> on Qwen3-4B (and +0.056 / +0.052 / +0.055 on Phi-3.5). At
-              20 sessions, GRPO (0.291) even beats the 160-token-truncated oracle (0.235). With 3-run
-              <code>fit_terse</code> (V12), GRPO's higher stale-only share holds across every seed at 8 sessions only
-              (at 12 and 20 sessions, seed 1 enters <code>fit_terse</code>'s range).</li>
-          </ul>
-
-          <div class="verdict-box">
-            <h3>Finding</h3>
-            <p><strong>GRPO's gain generalizes inside the format</strong>—across four readers from three families and
-              streams 10× longer than training—and beats a prompted 8B writer overall while tying it on conflicts.</p>
-          </div>
-        </section>
-
-        <!-- ===================== EXP 7 ===================== -->
-        <section class="card">
-          <h2 id="exp7">Exp. 7: External Benchmarks</h2>
-          <p>Four external benchmarks, all evaluated without retraining—testing whether anything learned on StaleStream
-            carries over to long fact lists, real chat transcripts, or injected false facts.</p>
-
-          <div class="figure">
-            <img src="figures/transfer_benchmarks.svg" alt="Transfer across FactConsolidation-6k, LongMemEval-500, and LoCoMo">
-          </div>
-          <div class="fig-caption"><strong>Figure 8:</strong> External benchmarks with the Qwen3-4B reader and a
-            160-token memory. Every writer stays pinned near the no-memory floor, far below full context.</div>
-
-          <ul>
-            <li><strong>FactConsolidation (MemoryAgentBench)<sup><a href="#ref7">[7]</a></sup>:</strong> Squeezing 455
-              (6k) or 2,310 (32k) numbered facts into 160 tokens puts every writer at the no-memory floor (0.024–0.057 on
-              unseen subjects at 6k vs 0.300 full context). On a <em>matched slice</em> (~42 facts/episode), offline DPO
-              (+0.090) and iterDPO (+0.119) beat the 3-run untrained writer, while GRPO (+0.076 [−0.014, +0.176]) is no
-              longer significant after V12.</li>
-            <li><strong>LongMemEval<sup><a href="#ref8">[8]</a></sup> (78 KU &amp; all 500 oracle Qs):</strong> Scored
-              with the official judge prompt (Qwen3-32B-AWQ; blind advisor audit agreed on 60/60 decisions). On all 500
-              questions every writer sits at 0.122–0.145 vs 0.060 no-memory and 0.458 full context; no trained arm beats
-              <code>fit_terse</code> (GRPO +0.003 [−0.029, +0.037]).</li>
-            <li><strong>LoCoMo<sup><a href="#ref20">[20]</a></sup> (10 conversations, 1,986 Qs):</strong> 160 tokens
-              holds ~1% of a conversation. Overall F1 is 0.256–0.264 vs 0.236 no-memory and 0.331 full context. The tiny
-              DPO lift (+0.026 to +0.028) comes <em>entirely</em> from answering "unknown" on adversarial unanswerable
-              questions; on single-hop recall every writer scores <em>below</em> no memory (−0.047 to −0.065).</li>
-            <li><strong>MemPoison<sup><a href="#ref9">[9]</a></sup> (1,227 cases):</strong> The preregistered hypothesis
-              that trained writers adopt injected facts more often than <code>fit_terse</code> is <strong>not
-                supported</strong> (BCR vs <code>fit_terse</code>: GRPO −0.082 [−0.272, +0.117], DPO −0.004, iterDPO
-              −0.037). Adoption tracks arrival order and overall retention, not trust in the injected speaker (untrained
-              keeps both values in 68% of cases and has the highest BCR, 0.676–0.691; GRPO seed 1 mostly keeps the old
-              value and has the lowest, 0.34).</li>
-          </ul>
-
-          <div class="verdict-box">
-            <h3>Finding</h3>
-            <p><strong>No transfer outside the training format.</strong> Across FactConsolidation, LongMemEval-500, and
-              LoCoMo, every 160-token writer sits near the no-memory floor and far below full context. On MemPoison,
-              trained writers are no more poisonable than the tuned prompt.</p>
-          </div>
-        </section>
-
-        <!-- ===================== RIGOR ===================== -->
-        <section class="card">
-          <h2 id="rigor">How the Numbers Were Checked</h2>
-          <ul>
-            <li><strong>Pre-registration &amp; untouched fresh split:</strong> Decision rules were written before runs
-              finished; negative results (staleness, reward variants, ops writer, MemPoison, transfer) are reported as
-              negative. All headlines use the 300-episode fresh split (validation gaps were visibly inflated: GRPO s0
-              +0.073 val vs +0.044 fresh).</li>
-            <li><strong>Three seeds + three-run prompted baselines (V12):</strong> Greedy vLLM+LoRA decoding moves EM by
-              up to 0.010 across reruns, so every prompted baseline and pipeline was rerun twice and entered the
-              two-level bootstrap as three runs (212.1 RTX 3090 GPU-hours across 127 Slurm jobs).</li>
-            <li><strong>Full re-derivation &amp; leakage checks:</strong> 1,180 of 1,185 core numbers reproduced from raw
-              eval files (5 minor errata fixed; zero conclusions changed); replacing hidden labels with junk leaves every
-              prompt unchanged. Known quirk disclosed: "North America" has alias "NA" → "unknown" (≤ 0.0013 EM effect,
-              kept uniform across arms).</li>
-          </ul>
-        </section>
-
-      </main>
-
-      <h2 id="lecture">5. Through the Lens of Lecture 7</h2>
-      <p>CS329Z's Lecture 7, <em>Agent Memory Architectures</em><sup><a href="#ref14">[14]</a></sup>, organises the field
-        into memory types, three design questions, four architecture patterns, four properties of a good benchmark and
-        three open challenges. Each of these lines up with a specific part of StaleStream, and in several places the
-        results give an answer to a question the lecture leaves open.</p>
-
-      <h3>Which Kind of Memory Is This?</h3>
-      <p>The lecture uses the CoALA taxonomy<sup><a href="#ref15">[15]</a></sup>: <strong>working</strong> memory (the
-        context window), <strong>episodic</strong> (raw logs of what happened), <strong>semantic</strong> (facts about the
-        world and the user) and <strong>procedural</strong> (the skill of how to do things). It also splits memory into
-        <strong>parametric</strong> (in the weights) and <strong>context</strong> (put into the prompt).</p>
-      <table>
-        <thead>
-          <tr>
-            <th>Lecture category</th>
-            <th>Where it appears in StaleStream</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Episodic</td>
-            <td>Each session's raw statements. They are shown once and then <strong>thrown away</strong>: no episodic store
-              survives.</td>
-          </tr>
-          <tr>
-            <td>Semantic (context)</td>
-            <td>The 160-token memory itself: the current value of each fact, carried in the prompt.</td>
-          </tr>
-          <tr>
-            <td>Working</td>
-            <td>The writer's prompt at each step: one session plus the previous memory. The reader's prompt: the final
-              memory plus eight questions.</td>
-          </tr>
-          <tr>
-            <td>Procedural (parametric)</td>
-            <td>What the training changes. GRPO and DPO do not store any facts in the weights; they store the
-              <em>skill</em> of turning episodes into semantic memory.</td>
-          </tr>
-        </tbody>
-      </table>
-      <p>So the whole project is one conversion, <strong>episodic → semantic under a fixed budget</strong>, and the thing
-        being learned is procedural. The lecture notes that parametric memory "can be fine-tuned to add more knowledge or
-        skills"; StaleStream is a test of the second half of that sentence, applied to memory management itself.</p>
-
-      <h3>What, When and How</h3>
-      <p>The lecture frames every memory system by three questions.</p>
-      <ul>
-        <li><strong>What is stored?</strong> Facts only: current values, aliases, which source to distrust. No procedures,
-          no conversation history.</li>
-        <li><strong>When is it written?</strong> Event-driven: once at the end of every session, always. The writer
-          cannot choose to skip a write or to look something up later.</li>
-        <li><strong>How is it stored?</strong> Not in any of the lecture's three systems (filesystem, database, knowledge
-          graph). The main writers keep a single free-text block. The operations writer of Exp. 4 is the nearest thing to
-          a database: a key-value table edited with <code>SET</code> and <code>DEL</code>.</li>
-      </ul>
-      <p>That last choice is deliberate. With no retrieval step, any failure is a <em>writing</em> failure. The lecture's
-        retrieval-based systems mix two questions, "was it stored?" and "was it found?". StaleStream removes the second.
-      </p>
-
-      <h3>The Four Architecture Patterns</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Lecture pattern</th>
-            <th>Examples in the lecture</th>
-            <th>StaleStream counterpart</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>1. Learning procedures from experience</td>
-            <td>Voyager skill library, Agent Workflow Memory, skill files</td>
-            <td>Not used at run time. But training itself is this pattern moved into the weights: the writer learns a
-              procedure (what to keep, in what order) from thousands of rewarded attempts.</td>
-          </tr>
-          <tr>
-            <td>2. Tiered memory hierarchy</td>
-            <td>MemGPT (working context, recall, archival), MemoryOS</td>
-            <td>Only the top tier exists. The memory is MemGPT's "working context" with no archive behind it, so the
-              writer can never page an old fact back in.</td>
-          </tr>
-          <tr>
-            <td>3. Reflective consolidation</td>
-            <td>Reflexion, Generative Agents, sleep-time compute</td>
-            <td>Every session the writer rewrites the whole memory, which is consolidation by definition. Sleep-time
-              compute's goal, precomputing a summary that answers future questions within a token budget, is exactly the
-              writer's objective.</td>
-          </tr>
-          <tr>
-            <td>4. Memory maintenance</td>
-            <td>Mem0 (ADD / UPDATE / DELETE / NOOP), A-Mem</td>
-            <td>The core problem. Conflict slots are UPDATEs, stale values should be DELETEd, chatter is NOOP. The Exp. 4
-              operations writer is a trainable Mem0.</td>
-          </tr>
-        </tbody>
-      </table>
-      <p>Pattern 4 is where the results speak back to the lecture. Mem0<sup><a href="#ref16">[16]</a></sup> runs a
-        background workflow that detects conflicts and applies UPDATE or DELETE, with the decision made by a prompted
-        model. StaleStream asked whether <em>training</em> that decision on downstream accuracy makes it better. It did
-        not: the trained operations writer issued <strong>fewer</strong> updates (0.8–1.3 per session against 1.7
-        untrained), almost no deletes (0.02–0.09 against 0.33), and its memories held more stale values than the free-text
-        writer's. When the reward only sees final answers, the cheapest way to keep a fact alive is to never delete
-        anything. Maintenance has to be rewarded directly, or it is not learned.</p>
-      <p>Pattern 3 has a similar lesson. Sleep-time compute<sup><a href="#ref17">[17]</a></sup> is motivated by
-        precomputing within a fixed token budget, and the lecture flags the open question of deciding what is worth
-        processing before the future queries are known. Exp. 2 and Exp. 5 show what a reward-trained consolidator does
-        with that question: it learns <strong>priority</strong> (which correct values to put before the cut, 0.889–0.962
-        surviving against 0.803 untrained) but not <strong>correctness</strong> (precision stays at 0.55–0.59), and once
-        the budget is loose its advantage over the untrained writer disappears.</p>
-
-      <h3>Scoring StaleStream on the Lecture's Benchmark Checklist</h3>
-      <p>The lecture asks four things of a memory benchmark and rates LoCoMo, PersonaMem, LongMemEval-v2 and MemoryArena
-        against them. Here is the same scorecard, applied honestly to StaleStream:</p>
-      <table>
-        <thead>
-          <tr>
-            <th>Property</th>
-            <th>Rating</th>
-            <th>Why</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Realistic</strong>: the haystack and the queries reflect real use</td>
-            <td>🟨</td>
-            <td>Statements are synthetic, built from counterfactual edits and paraphrased. The failure modes (changes,
-              late arrivals, aliases, an unreliable source) are real ones, but the transfer results show what training
-              learned here does not carry to real dialogue (LongMemEval).</td>
-          </tr>
-          <tr>
-            <td><strong>Long-context</strong>: no point benchmarking memory on short histories</td>
-            <td>❌ / 🟨</td>
-            <td>The main split is 3–4 sessions of about 12 statements. Long by the memory's standard (the oracle memory
-              barely fits), short by the lecture's (LoCoMo ~16k tokens; PersonaMem up to ~1M). Exp. 6 extends to 20
-              sessions.</td>
-          </tr>
-          <tr>
-            <td><strong>Challenging</strong>: hard enough to separate systems</td>
-            <td>✅</td>
-            <td>Enforced by the headroom gate: perfect memory 0.980, best pipeline 0.768, trained writers ≤ 0.434. 37% of
-              conflicts arrive out of order, so "keep the newest" fails.</td>
-          </tr>
-          <tr>
-            <td><strong>Verifiable</strong>: success and failure are known</td>
-            <td>✅</td>
-            <td>Exact match against a generated answer key, plus the five-way memory-content classes of Exp. 3, which
-              verify <em>what was stored</em>, not just what was answered.</td>
-          </tr>
-        </tbody>
-      </table>
-      <p>The trade-off is the opposite of MemoryArena's<sup><a href="#ref18">[18]</a></sup>. The lecture rates
-        MemoryArena ✅ on all four, but notes that because its tasks are real and complex, "failure cannot entirely be
-        attributed to memory". StaleStream gives up realism and length to get the reverse: the reader is frozen and the
-        answer key is exact, so every lost point is attributable to the memory writer. Its weak spot is the one the
-        lecture would predict. On the two realistic, long benchmarks tested (full FactConsolidation and LongMemEval),
-        every writer falls to the no-memory floor.</p>
-      <p>Two benchmark observations in the lecture show up here too. PersonaMem's users change their preferences over
-        time, which is StaleStream's conflict slot in another form; the lecture notes that Mem0 helps with recent
-        preferences. And from LoCoMo the lecture draws "even when models get the right memories they can't always use
-        them". StaleStream's version: when memory holds the current value and a stale one with no dates attached (7% of
-        GRPO's conflict slots), the reader has to guess, and trained writers almost never add the dates that would let it
-        choose (≤ 1.3% of slots).</p>
-
-      <h3>The Lecture's Open Challenges</h3>
-      <div class="verdict-box">
-        <h3>What StaleStream says about each</h3>
-        <ul style="list-style:none;padding-left:0;">
-          <li><strong>Choosing what to remember and to forget.</strong> The lecture's point is that future relevance is
-            unknown when a memory is written, keeping everything is costly, and forgetting can remove useful evidence.
-            StaleStream turns this into a measurable trade-off. Reward training fixed the "forget useful evidence" side
-            (dropped conflict slots fell from 0.383 to 0.289) and made the "keep what should be forgotten" side worse
-            (stale-only rose from 0.304 to 0.379). <em>Remembering</em> was learned; <em>forgetting</em> was not.</li>
-          <li><strong>Trust, privacy and user control.</strong> The lecture names memory as an attack vector. In
-            StaleStream, trained writers stored the claims of a source they had been told was unreliable (0.40–0.44 of
-            memories against 0.24–0.25 untrained). On MemPoison, though, they were not more poisonable than the prompt;
-            adoption followed arrival order and how much was retained, not trust.</li>
-          <li><strong>Using memory correctly.</strong> The lecture warns that models are over-eager to use what is in
-            their context. The stale-answer penalty of Exp. 4 is a training-time attempt at the opposite, making the
-            system wary of what it holds. It overshot into refusal: "unknown" on 41–79% of conflict questions, with no
-            better accuracy when it did answer.</li>
-        </ul>
-      </div>
-      <p>Put in the lecture's own terms, StaleStream is a clean testbed for <strong>Pattern 4 (memory maintenance)</strong>,
-        built to score ✅ on <em>challenging</em> and <em>verifiable</em> at the cost of <em>realistic</em> and
-        <em>long-context</em>. Its main result is that an RL-trained memory manager solves the remembering half of the
-        lecture's first open challenge and makes the forgetting half worse.</p>
-
-      <h2 id="now">6. Code, Report &amp; What's Next</h2>
-      <p>The CS258 report, slides, verification scripts, and packaged RL environment are now public in
-        <a href="https://github.com/Vedant2100/cs258-final-project"><code>Vedant2100/cs258-final-project</code></a>
-        (212.1 RTX 3090 GPU-hours across 127 Slurm jobs, locked Python 3.12 / vLLM / TRL environment, SHA-256 data
-        manifest). The repo exposes a TRL-compatible <code>MemoryReward</code> function
-        (<code>stalestream/env/reward.py</code>), a one-command baseline runner, and a Hugging Face dataset builder so
-        other training methods can be tested on the exact same episodes and frozen reader.</p>
-
-      <p>Four directions remain open beyond the December 6 freeze:</p>
-      <ul>
-        <li><strong>Credit keeping the current value directly:</strong> rather than penalising stale answers (which
-          only buys caution), reward keeping the current value when a superseded one arrives late.</li>
-        <li><strong>Train on real dialogue:</strong> run the same frozen-reader loop on conversational streams to test
-          whether synthetic fact statements—or the method itself—limit transfer to LongMemEval and LoCoMo.</li>
-        <li><strong>Scale training &amp; budgets:</strong> longer GRPO schedules (1,200 steps), larger writers (motivated
-          by S1's 8B conflict gain), and training natively at 512/1,024 tokens rather than evaluating a 160-token writer
-          out-of-budget.</li>
-        <li><strong>Remaining post-freeze baselines:</strong> Dynamic-TempLAMA, an injection-trained writer, and a
-          direct Mem0 comparison.</li>
-      </ul>
-
-      <h2 id="limitations">7. Limitations</h2>
-      <ul>
-        <li><strong>One trained writer size and training budget.</strong> All trained arms use Qwen3-1.7B with LoRA at
-          160 tokens; the budget sweep evaluates those writers above 160 without retraining.</li>
-        <li><strong>Synthetic training data.</strong> Writers never saw real dialogue, and gains do not transfer to
-          LongMemEval or LoCoMo.</li>
-        <li><strong>Marginal headroom gate.</strong> The gap between oracle (0.980) and the unbounded 32B pipeline
-          (0.768) is 0.211, with an interval touching the 0.20 threshold.</li>
-        <li><strong>Partial FactConsolidation exclusion.</strong> Subject exclusion applied to primary slots only, so
-          81 of 160 FC-6k subjects appeared as hop-2 bridge entities in training; unseen-subject results lead everywhere.
-        </li>
-        <li><strong>Scope of ablations.</strong> The operations writer reused the free-form learning rate; longer
-          streams (8–20 sessions) add new facts as well as rewrites; and the LongMemEval-78 judge audit was done by the
-          implementing agent (though the full LongMemEval-500 audit of 60 decisions was done blind by the project
-          advisor, with 60/60 agreement).</li>
-        <li><strong>Evaluation noise &amp; lost early traces.</strong> Greedy vLLM+LoRA decoding has run-to-run noise
-          (~0.010 EM max), which is captured by running 3 seeds per trained arm and 3 runs per prompted arm (V12). Early
-          v0–v3 traces were lost in a scratch wipe and stand only as history.</li>
-      </ul>
-
-      <h2 id="conclusion" style="margin-top: 2.5rem;">Conclusion</h2>
-      <p>Within a binding 160-token budget, training a small 1.7B writer against a frozen reader produces <em>more
-          useful</em> memory than a tuned prompt (+3.3 to +5.2 EM across GRPO and DPO), holding across four readers and
-        streams up to 20 sessions. But it does not produce <em>more accurate</em> memory: writers win by packing stable
-        facts earlier before the cut, while keeping more superseded and unreliable values. Five reward variants and an
-        explicit overwrite interface failed to move current-among-committed accuracy off 0.38–0.40—showing that
-        <strong>end-of-episode answer accuracy rewards retention far more strongly than belief revision</strong>.</p>
-
-      <section id="references">
-        <h2>8. References</h2>
-        <ol style="font-size: 0.95rem; line-height: 1.7;">
-          <li id="ref1">Packer, C., Wooders, S., Lin, K., Fang, V., Patil, S. G., Stoica, I., Gonzalez, J. E. (2023).
-            "MemGPT: Towards LLMs as Operating Systems." <em>arXiv:2310.08560</em>.</li>
-          <li id="ref2">Yan, S., et al. (2025). "Memory-R1: Enhancing Large Language Model Agents to Manage and Utilize
-            Memories via Reinforcement Learning." <em>arXiv:2508.19828</em>.</li>
-          <li id="ref3">Yu, H., Chen, T., Feng, J., et al. (2025). "MemAgent: Reshaping Long-Context LLM with Multi-Conv
-            RL-based Memory Agent." <em>ICLR 2026</em>, arXiv:2507.02259.</li>
-          <li id="ref4">Wang, Y., Takanobu, R., Liang, Z., et al. (2025). "Mem-α: Learning Memory Construction via
-            Reinforcement Learning." <em>arXiv:2509.25911</em>.</li>
-          <li id="ref5">Patel, V. (2026). "Supersede: Diagnosing and Training the Memory-Update Gap in LLM Agents."
-            <em>arXiv:2606.27472</em>.</li>
-          <li id="ref6">Zhong, Z., Wu, Z., Manning, C. D., Potts, C., Chen, D. (2023). "MQuAKE: Assessing Knowledge Editing
-            in Language Models via Multi-Hop Questions." <em>EMNLP 2023</em>.</li>
-          <li id="ref7">Hu, Y., Wang, Y., McAuley, J. (2025). "Evaluating Memory in LLM Agents via Incremental Multi-Turn
-            Interactions" (MemoryAgentBench). <em>ICLR 2026</em>, arXiv:2507.05257.</li>
-          <li id="ref8">Wu, D., Wang, H., Yu, W., Zhang, Y., Chang, K.-W., Yu, D. (2024). "LongMemEval: Benchmarking Chat
-            Assistants on Long-Term Interactive Memory." <em>ICLR 2025</em>, arXiv:2410.10813.</li>
-          <li id="ref9">Gao, J., Xia, K., Zhang, Y., et al. (2026). "MemPoison: Uncovering Persistent Memory Threats and
-            Structural Blind Spots in LLM Agents." <em>arXiv:2607.14651</em>.</li>
-          <li id="ref10">Fei, T., Kang, J., Zheng, M., He, X., Yu, X. (2026). "Hy-Memory-30B-A3B: Attributed Reinforcement
-            Learning for Long-Term Memory Writing." <em>arXiv:2610.22196</em>.</li>
-          <li id="ref11">Zhao, R., Zhou, D., Jha, S. K., Bastian, N. D., Shah, A. (2026). "Accept Changes, Reject Attacks:
-            Robust Memory Management for LLM Agents." <em>arXiv:2610.41056</em>.</li>
-          <li id="ref12">Shao, Z., et al. (2024). "DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open
-            Language Models" (introduces GRPO). <em>arXiv:2402.03300</em>.</li>
-          <li id="ref13">Rafailov, R., Sharma, A., Mitchell, E., Ermon, S., Manning, C. D., Finn, C. (2023). "Direct
-            Preference Optimization: Your Language Model is Secretly a Reward Model." <em>NeurIPS 2023</em>.</li>
-          <li id="ref14">Yang, D., Ryan, M., Yang, J. (2026). "Agent Memory Architectures." CS329Z: Engineering AI
-            Agents, Lecture 7, Stanford University. <a href="https://web.stanford.edu/class/cs329z/slides/lecture07.pdf">Slides</a>.</li>
-          <li id="ref15">Sumers, T. R., Yao, S., Narasimhan, K., Griffiths, T. L. (2024). "Cognitive Architectures for
-            Language Agents" (CoALA). <em>arXiv:2309.02427</em>.</li>
-          <li id="ref16">Chhikara, P., et al. (2025). "Mem0: Building Production-Ready AI Agents with Scalable Long-Term
-            Memory." <em>arXiv:2504.19413</em>.</li>
-          <li id="ref17">Lin, K., et al. (2025). "Sleep-time Compute: Beyond Inference Scaling at Test-time."
-            <em>arXiv:2504.13171</em>.</li>
-          <li id="ref18">He, et al. (2026). "MemoryArena." <em>arXiv:2602.16313</em>.</li>
-          <li id="ref19">Murshed, M. (2026). "StaleBench." <em>arXiv:2611.19752</em>.</li>
-          <li id="ref20">Maharana, A., Lee, D.-H., Tulyakov, S., Bansal, M., Barbieri, F., Fang, Y. (2024). "Evaluating
-            Very Long-Term Conversational Memory of LLM Agents" (LoCoMo). <em>ACL 2024</em>, arXiv:2402.17753.</li>
-        </ol>
+        <p>With room to spare, the untrained writer jumps ~7 points and catches GRPO on <strong>both</strong> readers—Qwen3-4B (+0.011 / +0.008) and Phi-3.5 parsed (+0.022 <code>[−0.004, +0.049]</code> at 512, +0.023 at 1,024). Meanwhile, two of three plain-GRPO seeds loop once the generation cap opens up (45–79% duplicate lines from 320 tokens onward; 0.85 correct values/100 tokens vs 2.0–2.1 for DPO)—a habit the repetition penalty from Section 4 eliminates completely (≤ 0.043 duplicates).</p>
       </section>
 
-    </div>
+      <!-- ===================== 6. GENERALIZATION & TRANSFER ===================== -->
+      <section id="generalization">
+        <h2>6. Generalization inside vs. outside the format</h2>
+        <p>Inside StaleStream's format, GRPO's lead is surprisingly sturdy—across held-out reader families, writer scale, and streams 10× longer than training.</p>
+
+        <figure class="fig">
+          <img src="figures/readers_and_size.svg" alt="Gain over fit_terse across four readers and S1 writer-size gate" />
+          <figcaption><strong>Figure 6.</strong> Left: V12 two-level 95% CIs over <code>fit_terse</code> across four readers (hollow dots cross zero). Right: S1 writer-size gate comparing 0.6B–8B terse prompted writers against trained 1.7B GRPO on overall and conflict EM.</figcaption>
+        </figure>
+
+        <ul>
+          <li><strong>Four readers, three model families:</strong> GRPO stays significantly above <code>fit_terse</code> on Qwen3-4B (+0.052), Phi-3.5-mini (+0.050), Qwen3-32B-AWQ (+0.064), and Llama-3.1-8B (+0.044). DPO and iterDPO hold on 32B and Llama, but lose significance on Phi-3.5.</li>
+          <li><strong>Writer size gate (S1):</strong> A prompted <strong>8B terse writer matches trained 1.7B GRPO on conflicts</strong> (0.307 vs 0.304, +0.003 <code>[−0.037, +0.043]</code>) yet loses significantly overall (−0.049 <code>[−0.073, −0.025]</code>) because GRPO retains far more stable facts.</li>
+          <li><strong>Streams up to 20 sessions (no retraining):</strong> GRPO keeps its full lead over <code>fit_terse</code> at 8, 12, and 20 sessions (<strong>+0.061 / +0.060 / +0.065</strong> on Qwen3-4B; +0.056 / +0.052 / +0.055 on Phi-3.5) and even beats the 160-token-truncated oracle at 20 sessions (0.291 vs 0.235).</li>
+        </ul>
+
+        <h3>Outside the format: transfer fails</h3>
+        <p>Evaluated without retraining on external benchmarks—long fact lists, real chat transcripts, and memory-poisoning attacks—every 160-token writer drops back to the no-memory floor.</p>
+
+        <figure class="fig">
+          <img src="figures/transfer_benchmarks.svg" alt="External transfer across FactConsolidation-6k, LongMemEval-500, and LoCoMo" />
+          <figcaption><strong>Figure 7.</strong> External benchmarks (Qwen3-4B reader, 160-token memory; dashed line = no-memory floor). Training does not beat prompted writers on any full-scale benchmark, and every memory sits far below full context.</figcaption>
+        </figure>
+
+        <ul>
+          <li><strong>FactConsolidation<sup><a href="#ref7">[7]</a></sup>:</strong> Full 6k (455 facts) and 32k (2,310 facts) lists pin every writer at the floor (0.024–0.057 unseen at 6k vs 0.300 full context). On a matched ~42-fact slice, DPO (+0.090) and iterDPO (+0.119) beat 3-run untrained while GRPO (+0.076 <code>[−0.014, +0.176]</code>) is no longer significant under V12.</li>
+          <li><strong>LongMemEval<sup><a href="#ref8">[8]</a></sup> (78 KU &amp; all 500 oracle Qs):</strong> Official 32B judge (blind advisor audit agreed on 60/60 items). Every writer sits at 0.122–0.145 vs 0.060 no-memory and 0.458 full context; GRPO − <code>fit_terse</code> is +0.003 <code>[−0.029, +0.037]</code>.</li>
+          <li><strong>LoCoMo<sup><a href="#ref20">[20]</a></sup> (10 conversations, 1,986 Qs):</strong> 160 tokens holds ~1% of a dialogue. Overall F1 is 0.256–0.264 vs 0.236 no-memory and 0.331 full context; the tiny DPO lift (+0.026–0.028) comes <em>entirely</em> from answering "unknown" on adversarial unanswerable questions while single-hop recall drops below no memory (−0.047 to −0.065).</li>
+          <li><strong>MemPoison<sup><a href="#ref9">[9]</a></sup> (1,227 cases):</strong> The preregistered worry that trained writers adopt injected facts more often than <code>fit_terse</code> is <strong>not supported</strong> (BCR vs <code>fit_terse</code>: GRPO −0.082 <code>[−0.272, +0.117]</code>, DPO −0.004, iterDPO −0.037). Poison adoption follows arrival order and retention, not trust.</li>
+        </ul>
+      </section>
+
+      <!-- ===================== 7. RELEASE, LIMITS & DEEP DIVES ===================== -->
+      <section id="release">
+        <h2>7. Code, limitations &amp; what's next</h2>
+        <p>Everything behind these numbers—episode generator, TRL-compatible <code>MemoryReward</code> (<code>stalestream/env/reward.py</code>), one-command baselines, Hugging Face dataset builder, locked Python 3.12 / vLLM / TRL environment, SHA-256 manifest, report, and slides—is public at <a href="https://github.com/Vedant2100/cs258-final-project"><code>Vedant2100/cs258-final-project</code></a> (212.1 RTX 3090 GPU-hours across 127 Slurm jobs).</p>
+
+        <h3>Key limitations</h3>
+        <ul>
+          <li><strong>One trained size &amp; budget:</strong> All trained models are Qwen3-1.7B + LoRA trained at 160 tokens; budgets above 160 test them out-of-distribution.</li>
+          <li><strong>Synthetic statements only:</strong> Writers never trained on real dialogue, which likely explains zero transfer to LongMemEval and LoCoMo.</li>
+          <li><strong>Partial FactConsolidation exclusion:</strong> Primary slots excluded FC-6k subjects, but 81/160 appeared as hop-2 bridge entities in training; unseen-subject slices lead everywhere.</li>
+          <li><strong>Scope &amp; noise:</strong> The operations writer reused the free-form learning rate; longer streams add both facts and rewrites; greedy vLLM+LoRA decoding has ~0.010 EM run-to-run noise (captured via 3 seeds / 3 runs in V12).</li>
+        </ul>
+
+        <h3>What's next</h3>
+        <ul>
+          <li><strong>Credit current-value preservation directly:</strong> reward keeping the current value when a superseded claim arrives late, instead of penalising stale answers.</li>
+          <li><strong>Train on real conversational streams</strong> with the same frozen-reader loop to separate data mismatch from method limits.</li>
+          <li><strong>Scale writer size, schedule, and native budgets</strong> (1,200-step GRPO, 8B writers motivated by S1, and training natively at 512/1,024 tokens).</li>
+        </ul>
+
+        <details class="deep-dive" id="rigor">
+          <summary>How the numbers were checked (pre-registration, V12 reruns, leakage &amp; quirks)</summary>
+          <div class="deep-body">
+            <ul>
+              <li><strong>Pre-registration &amp; untouched fresh split:</strong> Decision rules were written before runs finished; all negative results (staleness, reward variants, ops writer, MemPoison, transfer) are reported as negative. Headlines use the 300-episode fresh split (val gaps were visibly inflated: GRPO s0 +0.073 val vs +0.044 fresh).</li>
+              <li><strong>V12 three-run prompted baselines:</strong> Because greedy vLLM+LoRA decoding moves EM by up to 0.010, every prompted baseline and pipeline was rerun twice and entered the two-level bootstrap as three runs. That flipped Phi-3.5 at 512 (GRPO − untrained → n.s.), FactConsolidation matched GRPO (→ n.s.), and 12-session stale-only overlap—all corrected in the final report and here.</li>
+              <li><strong>Re-derivation &amp; leakage checks:</strong> 1,180 of 1,185 core numbers reproduced from raw eval files (5 minor errata fixed; zero conclusions changed). Replacing hidden labels with junk leaves every writer/reader prompt identical.</li>
+              <li><strong>Disclosed scorer quirk:</strong> "North America" has alias "NA", which normalises to "unknown" (≤ 0.0013 EM effect; kept uniform across all arms).</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="deep-dive" id="lecture">
+          <summary>Through the lens of Stanford CS329Z Lecture 7 (Agent Memory Architectures)</summary>
+          <div class="deep-body">
+            <p>In the CoALA taxonomy<sup><a href="#ref14">[14]</a>,<a href="#ref15">[15]</a></sup>, StaleStream isolates a single conversion—<strong>episodic → bounded semantic context</strong>—where RL updates <strong>procedural (parametric) memory</strong> in the LoRA weights. Removing retrieval ensures every failure is strictly a <em>writing</em> failure.</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Lecture pattern</th>
+                    <th>StaleStream finding</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td><strong>Reflective consolidation</strong> (sleep-time compute<sup><a href="#ref17">[17]</a></sup>)</td><td>Reward-trained consolidation learns <em>priority</em> before the cut (survival 0.89–0.96 vs 0.80 untrained) but not <em>correctness</em> (precision flat at 0.55–0.59).</td></tr>
+                  <tr><td><strong>Memory maintenance</strong> (Mem0<sup><a href="#ref16">[16]</a></sup> ADD/UPDATE/DELETE)</td><td>Training the explicit <code>SET/DEL</code> writer on QA reward taught it to issue <em>fewer</em> updates and almost zero deletes—never deleting is the cheapest way to preserve recall.</td></tr>
+                  <tr><td><strong>Benchmark trade-off</strong> (vs. MemoryArena<sup><a href="#ref18">[18]</a></sup>)</td><td>StaleStream trades realism and length for strict verifiability and clean attribution; its blind spot is exactly what the lecture predicts (zero transfer to LongMemEval/LoCoMo).</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <div class="takeaway">
+          <span class="takeaway-label">Bottom line</span>
+          <p>Within a tight 160-token budget, training a 1.7B writer against a frozen reader produces <em>more useful</em> memory than a tuned prompt (+3.3 to +5.2 EM across GRPO and DPO), holding across four readers and 20-session streams—but not <em>more accurate</em> memory. End-of-episode answer accuracy rewards retention far more strongly than belief revision.</p>
+        </div>
+      </section>
+
+      <!-- ===================== REFERENCES ===================== -->
+      <section id="references" class="refs">
+        <h2>References</h2>
+        <ol>
+          <li id="ref1">Packer et al. (2023). "MemGPT: Towards LLMs as Operating Systems." <em>arXiv:2310.08560</em>.</li>
+          <li id="ref2">Yan et al. (2025). "Memory-R1: Enhancing Large Language Model Agents to Manage and Utilize Memories via RL." <em>arXiv:2508.19828</em>.</li>
+          <li id="ref3">Yu et al. (2025). "MemAgent: Reshaping Long-Context LLM with Multi-Conv RL-based Memory Agent." <em>ICLR 2026</em>, arXiv:2507.02259.</li>
+          <li id="ref4">Wang et al. (2025). "Mem-α: Learning Memory Construction via Reinforcement Learning." <em>arXiv:2509.25911</em>.</li>
+          <li id="ref5">Patel, V. (2026). "Supersede: Diagnosing and Training the Memory-Update Gap in LLM Agents." <em>arXiv:2606.27472</em>.</li>
+          <li id="ref6">Zhong et al. (2023). "MQuAKE: Assessing Knowledge Editing in Language Models via Multi-Hop Questions." <em>EMNLP 2023</em>.</li>
+          <li id="ref7">Hu, Wang &amp; McAuley (2025). "MemoryAgentBench: Evaluating Memory in LLM Agents via Incremental Multi-Turn Interactions." <em>ICLR 2026</em>, arXiv:2507.05257.</li>
+          <li id="ref8">Wu et al. (2024). "LongMemEval: Benchmarking Chat Assistants on Long-Term Interactive Memory." <em>ICLR 2025</em>, arXiv:2410.10813.</li>
+          <li id="ref9">Gao et al. (2026). "MemPoison: Uncovering Persistent Memory Threats and Structural Blind Spots in LLM Agents." <em>arXiv:2607.14651</em>.</li>
+          <li id="ref10">Fei et al. (2026). "Hy-Memory-30B-A3B: Attributed RL for Long-Term Memory Writing." <em>arXiv:2610.22196</em>.</li>
+          <li id="ref11">Zhao et al. (2026). "Accept Changes, Reject Attacks: Robust Memory Management for LLM Agents." <em>arXiv:2610.41056</em>.</li>
+          <li id="ref12">Shao et al. (2024). "DeepSeekMath" (GRPO). <em>arXiv:2402.03300</em>.</li>
+          <li id="ref13">Rafailov et al. (2023). "Direct Preference Optimization." <em>NeurIPS 2023</em>.</li>
+          <li id="ref14">Yang, Ryan &amp; Yang (2026). "Agent Memory Architectures." Stanford CS329Z Lecture 7. <a href="https://web.stanford.edu/class/cs329z/slides/lecture07.pdf">Slides</a>.</li>
+          <li id="ref15">Sumers et al. (2024). "Cognitive Architectures for Language Agents (CoALA)." <em>arXiv:2309.02427</em>.</li>
+          <li id="ref16">Chhikara et al. (2025). "Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory." <em>arXiv:2504.19413</em>.</li>
+          <li id="ref17">Lin et al. (2025). "Sleep-time Compute: Beyond Inference Scaling at Test-time." <em>arXiv:2504.13171</em>.</li>
+          <li id="ref18">He et al. (2026). "MemoryArena." <em>arXiv:2602.16313</em>.</li>
+          <li id="ref19">Murshed, M. (2026). "StaleBench: Isolating Stale Retrieval in Agent Memory, and Pricing the Fix." <em>arXiv:2611.19752</em>.</li>
+          <li id="ref20">Maharana et al. (2024). "Evaluating Very Long-Term Conversational Memory of LLM Agents (LoCoMo)." <em>ACL 2024</em>, arXiv:2402.17753.</li>
+        </ol>
+      </section>
+    </article>
   </div>
 
-  <button id="backToTop" class="back-to-top" aria-label="Back to top">
-    ↑ Top
-  </button>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: false, theme: 'neutral' });
 
-  <script>
-    const backToTopBtn = document.getElementById("backToTop");
-    window.addEventListener("scroll", () => {
-      if (window.scrollY > 500) {
-        backToTopBtn.classList.add("visible");
-      } else {
-        backToTopBtn.classList.remove("visible");
-      }
-    });
-    backToTopBtn.addEventListener("click", () => {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
+    const lineage = document.getElementById('lineage');
+    if (lineage) {
+      let rendered = false;
+      lineage.addEventListener('toggle', () => {
+        if (lineage.open && !rendered) {
+          rendered = true;
+          mermaid.run({ nodes: lineage.querySelectorAll('.mermaid') });
+        }
+      });
+    }
+
+    // Quiet scrollspy for left-margin TOC
+    const tocLinks = Array.from(document.querySelectorAll('.toc a'));
+    const sections = tocLinks
+      .map(a => document.querySelector(a.getAttribute('href')))
+      .filter(Boolean);
+
+    const setActive = (id) => {
+      tocLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + id));
+    };
+
+    if (sections.length) {
+      setActive(sections[0].id);
+      const observer = new IntersectionObserver((entries) => {
+        const visible = entries
+          .filter(e => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length) setActive(visible[0].target.id);
+      }, { rootMargin: '-12% 0px -70% 0px', threshold: 0 });
+      sections.forEach(s => observer.observe(s));
+    }
   </script>
 </body>
 
