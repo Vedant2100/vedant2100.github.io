@@ -170,8 +170,8 @@ Source-B reports (as of 3 weeks ago): LD Corp is headquartered in Bergen.       
 [Source-A, as of 2022-08-14] Lumen Dynamics is headquartered in Tromsø.     <span class="tag">← arrives late, but older</span>
 
 <span class="tag">[Questions]</span>
-Where is Lumen Dynamics headquartered?   <span class="tag">gold: Bergen (latest date, not latest arrival)</span>
-Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (Source-D's later claim was retracted)</span>
+Where is Lumen Dynamics headquartered?   <span class="tag">answer: Bergen (latest date, not latest arrival)</span>
+Who chairs Halvorsen Group?               <span class="tag">answer: Ingrid Moe (Source-D's later claim was retracted)</span>
 … 3 more conflict questions, 1 stable fact, 1 two-hop question, 1 whose answer is "unknown"</div>
 
       <p>Every trap in that example is on purpose:</p>
@@ -271,9 +271,9 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
           commentary or notes"), chosen on validation from three variants. EM 0.383. This is the bar for <em>"gain
             beyond just learning the format"</em>, and the main comparison throughout.</li>
         <li><strong>Pipelines:</strong> an LLM extracts structured facts from each line and fixed rules resolve dates,
-          aliases and the audited source. With Qwen3-32B seeing the whole session and keeping an unbounded list until
-          the end, this reaches 0.768 (3-run mean). We also test memory-matched pipelines held to the same 160-token
-          state between sessions in Exp. 1.</li>
+          aliases and the audited source. With Qwen3-32B seeing the whole session and keeping every extracted claim
+          until the end (without a 160-token limit between sessions), this reaches 0.768 (3-run mean). In Exp. 1 we also
+          test pipelines held to the same 160-token limit between sessions.</li>
         <li><strong>Oracle:</strong> a perfect memory, 0.980. <strong>No memory:</strong> 0.127 (almost all from
           correctly answering "unknown").</li>
       </ul>
@@ -308,7 +308,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
       <section class="card">
         <h2 id="road">The Road Here: Five Versions of the Test</h2>
         <p>Before any training, the environment had to pass a <strong>headroom gate</strong>: a perfect memory must
-          score at least 0.90, and the best non-trained pipeline must sit at least 0.20 below it. Otherwise there is
+          score at least 0.90, and the best untrained pipeline must sit at least 0.20 below it. Otherwise there is
           nothing for training to learn that rules could not already do. The current results come from version 4 of the
           environment. The earlier versions failed in instructive ways, and each failure is why v4 looks the way it
           does.</p>
@@ -319,7 +319,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
               <tr>
                 <th>Version</th>
                 <th>What changed</th>
-                <th>Strongest non-trained arm</th>
+                <th>Strongest untrained baseline</th>
                 <th>Gate</th>
               </tr>
             </thead>
@@ -406,10 +406,11 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         <div class="verdict-box">
           <h3>Why this matters for reading the results</h3>
           <p>Every v4 number below was produced after the audit fixes, on a split nobody tuned against, with three
-            seeds per method and three runs for prompted arms, and the decision rules written down before the runs. The
-            marginal gate is also a finding: <strong>an unbounded 32B model with fixed rules still beats every trained
-              1.7B writer by about 0.33</strong>. This project measures what training buys a small writer, not whether
-            it can match a big unbounded pipeline.</p>
+            seeds per method and three runs for prompted baselines, and the decision rules written down before the runs.
+            The marginal gate is also a finding: <strong>a 32B extraction model with fixed rules and no token limit
+              between sessions still beats every trained 1.7B writer by about 0.33</strong>. This project measures what
+            training buys a small writer, not whether it can match a much larger pipeline without the 160-token
+            limit.</p>
         </div>
       </section>
 
@@ -488,28 +489,28 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
         <h3>Self-Answer Reward vs. Separate Reader</h3>
         <p>What if the writer is scored by its own 1.7B base model answering from the memory instead of a separate 4B
           reader (a "self-answer" setup closer to Supersede<sup><a href="#ref5">[5]</a></sup>)? The 1.7B base model
-          clears the oracle gate at 0.903. Across three seeds, reader-in-loop GRPO and self-answer GRPO do not differ
+          clears the oracle gate at 0.903. Across three seeds, separate-reader GRPO and self-answer GRPO do not differ
           significantly with either reader: +0.016 [−0.027, +0.068] under Qwen3-4B and +0.010 [−0.025, +0.050] under
           Qwen3-1.7B. Self-answer GRPO is also not significantly above the tuned prompt under any reader, and under
           Qwen3-4B is no longer significantly above the untrained writer (+0.050 [−0.005, +0.095]) once the untrained
           baseline is run three times.</p>
 
-        <h3>Holding Pipelines to the Same 160-Token State</h3>
-        <p>The 32B extraction pipeline reaches 0.768 only because it keeps every extracted claim in an unbounded list
-          between sessions and cuts only at the end. When held to the same 160-token state between sessions, a
-          size-matched 1.7B pipeline drops to 0.24–0.33 (GRPO beats the stronger variant by +0.102 [+0.079, +0.124]).
-          A 32B pipeline that writes full records with dates and sources into its 160-token state drops to 0.347,
-          below GRPO by 0.088 [+0.068, +0.110] and even below both prompted 1.7B writers. Only a 32B pipeline that drops
-          dates and sources to keep plain fact sentences stays above GRPO at 0.502 (+0.068), and it pays for that with
-          an even higher stale-only share (0.43 vs 0.34–0.38 for GRPO).</p>
+        <h3>Holding Pipelines to the Same 160-Token Limit</h3>
+        <p>The 32B extraction pipeline reaches 0.768 only because it keeps every extracted claim with no token limit
+          between sessions and cuts only at the end. When held to the same 160-token limit between sessions, a 1.7B
+          pipeline drops to 0.24–0.33 (GRPO beats the stronger variant by +0.102 [+0.079, +0.124]). A 32B pipeline that
+          writes complete records with dates and sources into 160 tokens drops to 0.347, below GRPO by 0.088 [+0.068,
+          +0.110] and even below both prompted 1.7B writers. Only a 32B pipeline that drops dates and sources to keep
+          plain fact sentences stays above GRPO at 0.502 (+0.068), and it pays for that with an even higher stale-only
+          share (0.43 vs 0.34–0.38 for GRPO).</p>
 
         <div class="verdict-box">
           <h3>Finding</h3>
           <p>Within a 160-token memory, <strong>three of the four training methods beat a tuned prompt by 3–5
               points</strong>. GRPO has the highest point estimate but is <strong>not significantly better than
-              either DPO variant</strong>. Held to the same 160-token state, trained 1.7B writers beat size-matched
-            pipelines and even a full-record 32B pipeline, while remaining far below an unbounded 32B pipeline
-            (0.768).</p>
+              either DPO variant</strong>. Held to the same 160-token limit, trained 1.7B writers beat 1.7B pipelines
+            and even a 32B pipeline that keeps dates and sources, while remaining far below the 32B pipeline with no
+            limit between sessions (0.768).</p>
         </div>
       </section>
 
@@ -540,7 +541,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
                 <td>0.917</td>
               </tr>
               <tr>
-                <td>32B pipeline (unbounded)</td>
+                <td>32B pipeline (no limit between sessions)</td>
                 <td>0.768</td>
                 <td>0.759</td>
                 <td>0.877</td>
@@ -611,14 +612,15 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
           <img src="figures/per_category.png" alt="EM by question category">
         </div>
         <div class="fig-caption"><strong>Figure 2:</strong> EM by question category, fresh split, 3-seed means for
-          trained methods and 3-run means for prompted arms and the 32B pipeline.</div>
+          trained methods and 3-run means for prompted baselines and the 32B pipeline.</div>
 
         <h3>Retention, Not Resolution</h3>
         <p>Against the tuned prompt, GRPO gains <strong>+0.232 on stable facts</strong>, +0.041 on multi-hop and only
           <strong>+0.041 on conflicts</strong>. Stable facts are also the one place GRPO separates from DPO (+0.121
           [+0.069, +0.176]) and iterative DPO (+0.136 [+0.074, +0.198]), with no overlap between seeds. GRPO learned to
           almost never drop a fact that was stated once and never changed (0.90–0.93 per seed). Conflict accuracy, at
-          about 0.30 for every trained method, is still 0.46 below the unbounded 32B pipeline and 0.70 below the oracle.
+          about 0.30 for every trained method, is still 0.46 below the 32B pipeline (no limit between sessions) and 0.70
+          below the oracle.
         </p>
 
         <h3>Learning What to Put First</h3>
@@ -966,13 +968,13 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
           repetition loops: 69–84% of their sessions run to the generation cap and 66–80% of their lines are
           duplicates. At 160 tokens that repetition fell after the cut and cost nothing, so the reward never discouraged
           it. At 1,024 tokens, GRPO stores 0.85 correct values per 100 tokens; the DPO variants store 2.0–2.1. Adding
-          the repetition penalty from Exp. 4 fixes the duplicate lines cleanly (≤ 4.3% duplicates at 1,024 tokens,
+          the repetition penalty from Exp. 4 removes most of the duplicate lines (≤ 4.3% duplicates at 1,024 tokens,
           lifting descriptive 1,024-token EM from 0.447 to 0.472), though one seed still fills the cap with non-repeated
           prose.</p>
 
         <div class="verdict-box">
           <h3>Finding</h3>
-          <p>The claim is about a <strong>binding budget</strong>. Under a tight cut, training teaches prioritisation.
+          <p>The claim is about a <strong>tight token limit</strong>. Under a tight cut, training teaches prioritisation.
             Remove the cut and the untrained writer recovers most of the difference on both readers, while plain GRPO's
             habit of filling every available token turns into waste. The DPO variants repeat far less at 1,024 tokens,
             and a simple duplicate-line penalty removes GRPO's looping without hurting accuracy at 160 tokens.</p>
@@ -1166,8 +1168,8 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
           benchmark's official judge prompt on Qwen3-32B (a blind audit of 60 items agreed with the judge on 60 of 60).
           Every writer sits well above no memory (0.060, purely from abstention) and far below full context (0.458):
           untrained 0.122, tuned prompt 0.139, GRPO 0.143, DPO 0.139, iterative DPO 0.145, RFT 0.123. <strong>Training
-            adds nothing over the prompt</strong> (GRPO − tuned prompt +0.003 [−0.029, +0.037]). The gold answer string
-          makes it into the 160-token memory for at most 9–24% of short-gold questions, so the bottleneck is how much
+            adds nothing over the prompt</strong> (GRPO − tuned prompt +0.003 [−0.029, +0.037]). The target answer string
+          makes it into the 160-token memory for at most 9–24% of short-answer questions, so the bottleneck is how much
           dialogue fits in 160 tokens, and prioritisation learned on short fact statements does not transfer to chat.
         </p>
 
@@ -1253,7 +1255,7 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
       <section class="card">
         <h2 id="rigor">How the Numbers Were Checked</h2>
         <p>Small effects (3–5 points) are easy to manufacture by accident, so the project was run with several
-          guardrails, totalling 212.1 RTX 3090 GPU-hours across 127 jobs.</p>
+          checks, totalling 212.1 RTX 3090 GPU-hours across 127 jobs.</p>
         <ul>
           <li><strong>Decision rules fixed in advance.</strong> Every experiment's question, comparison and decision rule was written to
             the evidence log before its first number existed. When a result came back negative (the staleness
@@ -1272,19 +1274,19 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
             headline gap.</li>
           <li><strong>Full re-derivation.</strong> On November 23, 1,185 numbers in the core results were recomputed from
             raw evaluation files. 1,180 reproduced. The 5 that did not (two leftovers from the abandoned cloud runs, one
-            rounding, one approximation, one mislabelled count) were corrected as errata; no conclusion changed. All
-            trained adapters map to distinct hashes, a job, a commit and a seed.</li>
+            rounding, one approximation, one mislabelled count) were corrected as errata; no conclusion changed. Each
+            trained adapter is logged with its job, git commit, and seed.</li>
           <li><strong>Leakage checks.</strong> Replacing every hidden label with junk leaves the writer and reader prompts
             unchanged; the reward reads only answers and aliases.</li>
           <li><strong>Known quirks, disclosed.</strong> The answer "North America" has the alias "NA", which the
-            normaliser maps to "unknown", so "unknown" scores as correct on that one gold (at most 0.0013 EM per arm).
-            It was left unfixed so every arm uses the same scorer.</li>
+            normaliser maps to "unknown", so "unknown" scores as correct on that answer (at most 0.0013 EM per method).
+            It was left unfixed so every method uses the same scorer.</li>
         </ul>
       </section>
 
       <h2 id="status">5. What Finished, and What Is Still Open</h2>
       <p>The hardware hold from late November cleared, and the post-report ablations all ran and are folded into the
-        sections above: self-answer GRPO, memory-matched pipelines, softer stale penalties (λ = 0.25 and 0.5), partial
+        sections above: self-answer GRPO, 160-token pipelines, softer stale penalties (λ = 0.25 and 0.5), partial
         "unknown" credit, the repetition penalty, the extended 80–1,280 budget sweep, larger prompted writers up to 8B,
         all 500 LongMemEval oracle questions, LoCoMo, and the three-run reruns of every prompted baseline and pipeline.
         The report, slides, code, and full tables are up on
@@ -1301,8 +1303,8 @@ Who chairs Halvorsen Group?               <span class="tag">gold: Ingrid Moe (So
           over the untrained writer depends on the cut binding.</li>
         <li><strong>Synthetic training data.</strong> The writers never saw real dialogue, and transfer to it is not
           shown.</li>
-        <li><strong>A marginal gate.</strong> The gap between a perfect memory and the unbounded 32B pipeline is 0.211,
-          with an interval that includes the 0.20 threshold.</li>
+        <li><strong>A marginal gate.</strong> The gap between a perfect memory and the 32B pipeline (no limit between
+          sessions) is 0.211, with an interval that includes the 0.20 threshold.</li>
         <li><strong>FactConsolidation exclusion was partial.</strong> The proposal promised to keep FactConsolidation's
           subjects out of training. They were kept out of the asked facts, but 81 of its 160 subjects still appear as
           bridge entities in two-hop chains. Retraining was not possible, so unseen-subject results are reported first.
