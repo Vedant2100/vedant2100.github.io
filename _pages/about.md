@@ -39,9 +39,9 @@ redirect_from:
     <li class="entry">
       <p class="entry__when">Dec 2026</p>
       <div class="entry__body">
-        <h3><a href="/stalestream-analysis/">Training a small model to maintain memory when facts change</a></h3>
-        <p>Can a small model trained with RL keep a 160-token memory accurate across sessions when facts change, arrive out of order, or come from an unreliable source? With Qwen3-1.7B writers and a frozen Qwen3-4B reader (3 seeds, 300 fresh episodes), GRPO beats a tuned prompt by +0.052 EM and DPO by +0.033 to +0.038, though GRPO is not significantly above DPO. Most of the gain is retention of stable facts rather than conflict resolution: trained writers keep more stale values, and five reward variants plus an operations writer left committed accuracy flat at 0.38–0.40. Course project for CS 258.</p>
-        <p class="entry__links"><a href="/stalestream-analysis/">Write-up</a><a href="https://github.com/Vedant2100/cs258-final-project/blob/main/report/pdf/report.pdf">Report</a><a href="https://github.com/Vedant2100/cs258-final-project">Code</a></p>
+        <h3><a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></h3>
+        <p>Can a small model trained with RL keep a 160-token memory accurate across sessions when facts change, arrive out of order, or come from an unreliable source? With Qwen3-1.7B memory managers and a separate fixed Qwen3-4B QA model (3 seeds, 300 fresh episodes), GRPO beats an untrained brevity prompt by +0.052 exact match and DPO beats it by +0.033 to +0.038, though GRPO is not significantly above DPO. Most of the gain comes from keeping stable facts rather than resolving conflicts: trained models store more outdated values, and five reward changes plus an edit-command writer left accuracy on answered conflicts flat at 38–40%. Course project for CS 258.</p>
+        <p class="entry__links"><a href="/memory-when-facts-change/">Write-up</a><a href="/memory-when-facts-change/slides/">Slides &amp; Notes</a><a href="https://github.com/Vedant2100/cs258-final-project/blob/main/report/pdf/report.pdf">Report</a><a href="https://github.com/Vedant2100/cs258-final-project">Code</a></p>
       </div>
     </li>
     <li class="entry">
