@@ -77,8 +77,6 @@
       </figure>
       <p class="fig-caption"><strong>Figure 1. One changing fact through both approaches.</strong> Top: an older claim arrives after the current one under an alias. Bottom: 300-episode fresh EM for the free-text 1.7B writer (<a href="#prompt-example">exact prompt</a>) versus a structured JSON-extraction + Python-rules pipeline.</p>
 
-      <p><strong>The short version:</strong> Training beats the concise prompt (<code>fit_terse</code>) by 3 to 5 EM points under the 160-token cap, mostly by placing stable facts before the cutoff rather than resolving conflicts. Stored staleness rises alongside accuracy, five reward modifications plus explicit <code>SET/DEL/NOTE</code> edits fail to improve conflict resolution, and none of the gains transfer zero-shot to external chat benchmarks. Each finding is shown alongside its charts and tables in Sections <a href="#results">4</a>&ndash;<a href="#generalization">6</a>.</p>
-
       <h2 id="motivation">1. Why agent memory goes stale</h2>
       <p>Language models do not keep state across sessions, so anything an agent needs to remember has to be written down and fed back later. Existing approaches fall into three groups:</p>
       <ol>
