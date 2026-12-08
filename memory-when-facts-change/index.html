@@ -62,25 +62,6 @@
         <p class="article-meta">Vedant Borkute &middot; December 6, 2026 &middot; CS 258 Course Project, UC Riverside</p>
       </header>
 
-      <div class="metrics-strip" role="region" aria-label="Headline results">
-        <div class="metric-cell">
-          <div class="metric-value accent">+5.2 pts</div>
-          <div class="metric-label">Best RL method (GRPO) over the concise-prompt baseline fit_terse (43.4% vs. 38.3% exact match)</div>
-        </div>
-        <div class="metric-cell">
-          <div class="metric-value accent">+23.2 pts</div>
-          <div class="metric-label">Gain on stable facts (vs. +4.1 pts on changing facts)</div>
-        </div>
-        <div class="metric-cell">
-          <div class="metric-value danger">38&ndash;40%</div>
-          <div class="metric-label">Accuracy on answered conflicts, flat across all 5 modified rewards</div>
-        </div>
-        <div class="metric-cell">
-          <div class="metric-value">0 pts</div>
-          <div class="metric-label">Gain when tested without retraining on LongMemEval, LoCoMo &amp; FactConsolidation</div>
-        </div>
-      </div>
-
       <h2 id="overview" class="first-section">Overview</h2>
       <p>Language models start each session blank, so an agent working over days needs compact notes it can carry forward. Keeping those notes accurate fails when facts change, older claims arrive <em>after</em> newer ones, sources disagree, and a token limit cuts off details.</p>
       <p>Systems like <strong>MemGPT (now Letta)</strong><sup><a href="#ref1">[1]</a></sup> prompt a model to edit its own notes. Here we test whether training a small model (<strong>Qwen3-1.7B</strong><sup><a href="#ref16">[16]</a></sup> + LoRA<sup><a href="#ref15">[15]</a></sup>) works better. After each session, it rewrites a free-text memory capped at <strong>160 tokens</strong>. At the end, a fixed <strong>Qwen3-4B</strong> QA model answers eight questions from those notes alone, and its exact-match accuracy is the reward.</p>
