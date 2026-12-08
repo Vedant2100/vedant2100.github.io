@@ -121,10 +121,12 @@
           always current, so keeping the last thing you read solves the task; Supersede's own generator places the
           update after the original, and frontier models solve it in context.</li>
       </ul>
-      <p>Before building this benchmark, I also ran pilot tests on FrontierMemory (a multi-session coding-agent
-        benchmark) and found that generated memory gave no gain over using no memory at all, because the coding tasks
-        barely depended on recalling past sessions. I built this benchmark so that keeping accurate notes has to
-        matter.</p>
+      <p><a href="https://www.letta.com/blog/towards-agents-that-learn/">Letta proposed</a> training memory models directly
+        on downstream task success, while existing RL approaches like Memory-R1 and Mem-&alpha; do not target facts that
+        go stale across sessions (Mem-&alpha; explicitly leaves conflict resolution out). In my earlier runs on Letta's
+        <a href="https://frontiermemory.com/blog/v1/">FrontierMemory</a> coding benchmark (<a
+          href="/frontiermemory-analysis/">audit</a>), generated memory gave no gain over no memory because the tasks
+        left memory little room to help. I built this benchmark so that keeping accurate notes has to matter.</p>
 
       <h2 id="environment">2. The environment</h2>
 
