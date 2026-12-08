@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="blog.css?v=1" />
+  <link rel="stylesheet" href="blog.css?v=2" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}]});"></script>
@@ -73,7 +73,7 @@
       <p>where \(\hat{y}_{i,q}\) is the fixed QA model&rsquo;s reply, \(\operatorname{norm}(\cdot)\) normalizes case and punctuation, and \(\mathcal{A}(y_{i,q})\) is the set of valid aliases for the current target answer \(y_{i,q}\) (so \(\text{EM} \in [0, 1]\)). For scale, answering with <strong>no memory</strong> scores <strong>0.127</strong> (~1.0 of 8 questions right, mostly from saying &ldquo;unknown&rdquo; on the abstain question), while a perfect <strong>oracle</strong> memory holding every true current fact scores <strong>0.980</strong> (~7.8 of 8). Thus 0.383 is ~3.1 of 8 questions right, and 0.434 is ~3.5 of 8.</p>
 
       <figure class="figure">
-        <img src="figures/pipeline_example.svg?v=2" alt="Worked example of a changing fact across Session 1 and Session 2, comparing the 160-token free-text 1.7B writer against the JSON extraction plus Python rules pipeline." />
+        <img src="figures/pipeline_example.svg?v=3" alt="Worked example of a changing fact across Session 1 and Session 2, comparing the 160-token free-text 1.7B writer against the JSON extraction plus Python rules pipeline." />
       </figure>
       <p class="fig-caption"><strong>Figure 1. One changing fact through both approaches.</strong> Top: an older claim arrives after the current one under an alias. Bottom: 300-episode fresh EM for the free-text 1.7B writer (<a href="#prompt-example">exact prompt</a>) versus a structured JSON-extraction + Python-rules pipeline.</p>
 
@@ -370,11 +370,6 @@ Write the full revised memory now, and nothing else.</div>
         <li><strong>Unreliable-source abstention drops.</strong> On questions whose only claim came from the unreliable source, <code>fit_terse</code> abstains correctly 0.66&ndash;0.69 of the time; all three trained methods drop to <strong>0.51&ndash;0.53</strong>, because 80&ndash;86% of their errors repeat that source&rsquo;s claim. On unstated facts, GRPO stays steady (0.862 vs. 0.840&ndash;0.853). The models are not hallucinating new facts; they are failing to discard discredited ones.</li>
       </ul>
 
-      <div class="verdict-box">
-        <h3>Summary of the mechanism</h3>
-        <p>Under a hard 160-token limit, end-of-episode QA training teaches the 1.7B model to move facts toward the front of its notes so they survive truncation. Conflict resolution barely improves, and unreliable claims get carried forward.</p>
-      </div>
-
       <h2 id="staleness">5. Staleness and six attempted fixes</h2>
 
       <h3 id="stale-rise">5.1 Accuracy training keeps more outdated facts</h3>
@@ -462,16 +457,13 @@ Write the full revised memory now, and nothing else.</div>
               <td class="num">0.376</td>
               <td class="num">0.177</td>
               <td class="num">0.392</td>
-              <td><span class="success">Fixes loops (&le;4.3% dup lines at 1,024 tok)</span> at zero EM cost (&minus;0.002)</td>
+              <td>Fixes loops (&le;4.3% dup lines at 1,024 tok) at zero EM cost (&minus;0.002)</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div class="verdict-box fatal">
-        <h3>Why the conflict fixes only raised abstention</h3>
-        <p>Penalizing outdated answers (&lambda; = 0.25, 0.5, 1.0) or rewarding &ldquo;unknown&rdquo; (+0.25) moves along one abstention curve: outdated answers drop only because the model omits conflicting facts so the QA model answers &ldquo;unknown&rdquo;. Whenever the QA model commits to a value, it picks the current one <strong>38&ndash;40%</strong> of the time under every variant. Explicit <code>SET/DEL/NOTE</code> commands make staleness worse (mean 0.405 vs. 0.365 on validation) because RL almost never calls <code>DEL</code> (0.02&ndash;0.09 times per session, vs. 0.33 untrained).</p>
-      </div>
+      <p>Penalizing outdated answers (&lambda; = 0.25, 0.5, 1.0) or rewarding &ldquo;unknown&rdquo; (+0.25) moves along one abstention curve: outdated answers drop only because the model omits conflicting facts so the QA model answers &ldquo;unknown&rdquo;. Whenever the QA model answers instead of saying &ldquo;unknown&rdquo;, it picks the current value <strong>38&ndash;40%</strong> of the time under every variant. Explicit <code>SET/DEL/NOTE</code> commands make staleness worse (mean 0.405 vs. 0.365 on validation) because RL almost never calls <code>DEL</code> (0.02&ndash;0.09 times per session, vs. 0.33 untrained).</p>
 
       <h3 id="budget">5.3 Relaxing the 160-token limit</h3>
 

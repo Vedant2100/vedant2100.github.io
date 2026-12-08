@@ -4,15 +4,14 @@
  */
 
 :root {
-  --bg: #fcfcfb;
-  --surface: #f4f3ee;
-  --ink: #1c1b19;
-  --muted: #5c5b56;
-  --rule: #e4e2da;
-  --rule-strong: #c9c6bc;
-  --link: #2160b0;
-  --link-hover: #174685;
-  --accent: #1f3a5f;
+  --bg: #ffffff;
+  --surface: #f6f6f4;
+  --ink: #1b1b1b;
+  --muted: #66665f;
+  --rule: #e4e4e1;
+  --rule-strong: #c9c9c4;
+  --link: #1f5fbf;
+  --link-hover: #123c7d;
   --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -62,7 +61,7 @@ code {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(252, 252, 251, 0.94);
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--rule);
 }
@@ -311,24 +310,27 @@ code {
   min-width: 0;
 }
 
-.slide-meta {
+.slide-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.35rem;
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  color: var(--muted);
+  gap: 1rem;
+  margin: 0 0 0.85rem 0;
 }
 
-.slide-notes h2 {
-  font-size: 1.18rem;
+.slide-head h2 {
+  font-size: 1.15rem;
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.012em;
-  margin: 0 0 0.9rem 0;
+  margin: 0;
   color: var(--ink);
+}
+
+.slide-time {
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .slide-notes p {
@@ -427,7 +429,7 @@ body.presenter-mode .presenter-bar {
   left: 0;
   right: 0;
   z-index: 45;
-  background: rgba(252, 252, 251, 0.96);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(8px);
   border-top: 1px solid var(--rule);
   padding: 0.65rem 1.75rem;
