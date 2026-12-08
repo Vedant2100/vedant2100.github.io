@@ -24,7 +24,7 @@
           <ul>
             <li><a href="#glossary">Terminology</a></li>
             <li><a href="#example">Sample episode</a></li>
-            <li><a href="#prompt-example">Exact prompt &amp; pipeline</a></li>
+            <li><a href="#prompt-example">Exact writer prompt</a></li>
           </ul>
         </li>
         <li><a href="#methods">3. Methodology</a></li>
@@ -90,7 +90,14 @@
 
       <h2 id="overview" class="first-section">Overview</h2>
       <p>An AI agent working across multiple sessions needs a short set of notes it can carry forward. Keeping those notes accurate is hard when facts change over time, older claims arrive <em>after</em> newer ones, sources disagree, and a token limit forces the model to drop details.</p>
-      <p>Self-editing agent memory systems like <strong>MemGPT (now Letta)</strong><sup><a href="#ref1">[1]</a></sup> rely on prompting a language model to update its own notes. Here we test whether a small model (<strong>Qwen3-1.7B</strong><sup><a href="#ref16">[16]</a></sup>, fine-tuned with a lightweight LoRA<sup><a href="#ref15">[15]</a></sup> adapter) can learn that job through training instead. After each session, it rewrites a free-text memory capped at <strong>160 tokens</strong>. At the end of an episode, a separate, fixed <strong>Qwen3-4B</strong> question-answering model (whose weights are never updated) answers eight questions using only those notes, and its accuracy is the only training signal. Comparing four training methods across three seeds each on 300 fresh test episodes (with three runs for every prompted baseline and extraction pipeline) shows five main findings:</p>
+      <p>Self-editing agent memory systems like <strong>MemGPT (now Letta)</strong><sup><a href="#ref1">[1]</a></sup> rely on prompting a language model to update its own notes. Here we test whether a small model (<strong>Qwen3-1.7B</strong><sup><a href="#ref16">[16]</a></sup>, fine-tuned with a lightweight LoRA<sup><a href="#ref15">[15]</a></sup> adapter) can learn that job through training instead. After each session, it rewrites a free-text memory capped at <strong>160 tokens</strong>. At the end of an episode, a separate, fixed <strong>Qwen3-4B</strong> question-answering model (whose weights are never updated) answers eight questions using only those notes, and its accuracy is the only training signal.</p>
+
+      <figure class="figure">
+        <img src="figures/pipeline_example.svg" alt="Worked example tracing Session 1 and Session 2 statements for Lumen Dynamics and Halvorsen Group through the free-text memory manager (base prompt, fit_terse, and GRPO) on the left and the structured LLM JSON extraction plus Python rule resolver pipeline on the right." />
+      </figure>
+      <p class="fig-caption"><strong>Figure 1. Worked example of the task, prompts, and extraction pipeline.</strong> Both paths receive the same Session 1 and Session 2 statements. Left: the free-text 1.7B memory manager rewrites notes capped at 160 tokens after each session; <code>fit_terse</code> only adds &ldquo;no commentary or notes&rdquo; to the base prompt (<a href="#prompt-example">full prompt below</a>), while GRPO trains LoRA weights on the same prompt. Right: the structured extraction pipeline parses each statement into JSON and applies deterministic alias, audit, and date rules, scoring 0.768 with unlimited state between sessions but dropping to 0.347 once dates and sources must also fit inside 160 tokens.</p>
+
+      <p>Comparing four training methods across three seeds each on 300 fresh test episodes (with three runs for every prompted baseline and extraction pipeline) shows five main findings:</p>
       <ul>
         <li><strong>Training beats an untrained concise prompt by 3 to 5 points.</strong> As our main untrained baseline, we prompt the same base 1.7B model to stay concise (adding <code>&ldquo;no commentary or notes&rdquo;</code> to the 160-token rule, labeled <code>fit_terse</code>; <a href="#prompt-example">exact prompt below</a>). Online reinforcement learning with Group Relative Policy Optimization (GRPO)<sup><a href="#ref12">[12]</a></sup> reaches 0.434 exact match (fraction of questions answered right), +0.052 over <code>fit_terse</code> at 0.383. Offline Direct Preference Optimization (DPO)<sup><a href="#ref13">[13]</a></sup> reaches 0.421 (+0.038), and iterative DPO<sup><a href="#ref14">[14]</a></sup> reaches 0.416 (+0.033). Rejection-sampling fine-tuning (RFT)<sup><a href="#ref21">[21]</a></sup> stays at 0.372. On the training QA model, GRPO and DPO stay within statistical noise (+0.014).</li>
         <li><strong>Retention and ordering drive the gain, while conflict resolution barely moves.</strong> Almost all of GRPO&rsquo;s improvement is on stable facts (0.917 vs. 0.684 prompted), because trained models place useful facts earlier before the 160-token cutoff. Conflict accuracy rises by only +0.041 (to 0.30&ndash;0.31, far below a perfect &ldquo;oracle&rdquo; memory at 0.999).</li>
@@ -142,7 +149,7 @@
       <figure class="figure">
         <img src="figures/task_loop.svg" alt="Task and reward loop diagram showing multi-session stream, Qwen3-1.7B memory manager with 160-token truncation, fixed Qwen3-4B QA model answering 8 questions, and LoRA policy update." />
       </figure>
-      <p class="fig-caption"><strong>Figure 1. Task and reward loop.</strong> After each session of dated, sourced statements, the memory manager rewrites its free-text notes cut off at 160 tokens and earlier sessions are discarded. After the final session, the fixed QA model answers eight questions from the final memory alone, and its exact-match accuracy is the training reward.</p>
+      <p class="fig-caption"><strong>Figure 2. Task and reward loop.</strong> After each session of dated, sourced statements, the memory manager rewrites its free-text notes cut off at 160 tokens and earlier sessions are discarded. After the final session, the fixed QA model answers eight questions from the final memory alone, and its exact-match accuracy is the training reward.</p>
 
       <h3 id="example">Sample episode</h3>
       <p>Each episode has 3 or 4 sessions (2 during training) of roughly 12 paraphrased statements built from MQuAKE<sup><a href="#ref6">[6]</a></sup> edited facts (real-world entities with deliberately altered answers, so the model cannot rely on memorized trivia). The memory manager never sees past sessions again, so anything dropped or cut off past token 160 is gone for good. Here is a shortened example matching the generator&rsquo;s format:</p>
@@ -168,8 +175,8 @@ Who chairs Halvorsen Group?              <span class="tag">answer: Ingrid Moe (S
       <p>Four design choices block simple shortcuts. In <strong>37%</strong> of changing facts, an outdated value arrives <em>after</em> the current one, so keeping the latest mention fails a third of the time. Dates mix absolute formats (~40%), session-relative offsets like &ldquo;3 weeks ago&rdquo; (~35%), and cross-references to other claims (~25%). About 25% of lines are irrelevant chatter, and real-world trivia matches the right answer only 44&ndash;46% of the time.</p>
       <p><strong>Why 160 tokens?</strong> An upper-bound &ldquo;oracle&rdquo; memory holding every true current value takes a median of 128 tokens and fits under 160 tokens in 99.8% of episodes. Anything past token 160 is cut off before the QA model reads it, so the model has to pick what to keep. We generate 2,000 training, 300 validation (used for all tuning and prompt selection), 300 test, and <strong>300 fresh test</strong> episodes with non-overlapping asked subjects. All main numbers come from the fresh split.</p>
 
-      <h3 id="prompt-example">Exact prompt &amp; how the pipeline compares</h3>
-      <p>Every free-text 1.7B writer (untrained, prompted, and RL/DPO-trained) uses the same instruction template below. To test whether a short wording tweak alone could replace training, we tried three tighter length instructions on validation (<code>at most 8 short lines</code>, <code>at most 120 tokens</code>, and <code>about 160 tokens; no commentary or notes</code>). The third wording scored highest on validation and is our main untrained baseline, labeled <code>fit_terse</code>:</p>
+      <h3 id="prompt-example">Exact writer prompt</h3>
+      <p>Every free-text 1.7B writer (untrained, prompted, and RL/DPO-trained) uses the same instruction template below. To test whether a short wording tweak alone could replace training, we tried three tighter length instructions on validation (<code>at most 8 short lines</code>, <code>at most 120 tokens</code>, and <code>about 160 tokens; no commentary or notes</code>). The third wording scored highest on validation and is our main untrained baseline, labeled <code>fit_terse</code> (compared side-by-side with the extraction pipeline in Figure 1 above):</p>
 
       <div class="episode"><span class="tag">[Exact prompt sent to Qwen3-1.7B after each session]</span>
 You maintain a compact memory of facts for a later reader who will see ONLY your memory, not these statements.
@@ -188,13 +195,6 @@ NEW STATEMENTS (session {k}):
 {session_k_statements}
 
 Write the full revised memory now, and nothing else.</div>
-
-      <p>To compare free-text rewriting against structured engineering, we also test <strong>extraction pipelines</strong>: instead of rewriting notes as prose, an LLM (Qwen3-1.7B or Qwen3-32B) converts each statement into a JSON record, and deterministic Python code resolves aliases, drops flagged sources, and picks the latest valid date. Figure 2 walks the exact Lumen Dynamics / Halvorsen Group example above through both approaches and shows why enforcing the 160-token limit between sessions changes the 32B pipeline&rsquo;s score from 0.768 down to 0.347 (or 0.502 without dates).</p>
-
-      <figure class="figure">
-        <img src="figures/pipeline_example.svg" alt="Worked example tracing Session 1 and Session 2 statements for Lumen Dynamics and Halvorsen Group through the free-text memory manager (base prompt, fit_terse, and GRPO) on the left and the structured LLM JSON extraction plus Python rule resolver pipeline on the right." />
-      </figure>
-      <p class="fig-caption"><strong>Figure 2. Worked example comparing the free-text memory manager (left) against the structured extraction pipeline (right).</strong> Both receive the same Session 1 and Session 2 statements. Left: <code>fit_terse</code> only adds &ldquo;no commentary or notes&rdquo; to the base prompt; GRPO trains LoRA weights on the base prompt and improves stable-fact survival by moving useful lines earlier before token 160. Right: the extraction pipeline parses each statement into JSON and applies deterministic alias, audit, and date rules, which scores 0.768 with unlimited state between sessions but drops to 0.347 once dates and sources must also fit inside the 160-token state.</p>
 
       <h2 id="methods">3. Methodology</h2>
       <p>Every trained model starts from <strong>Qwen3-1.7B</strong> with a small rank-16 LoRA adapter<sup><a href="#ref15">[15]</a></sup> (lightweight trainable weights layered onto the unchanged base model), uses the same exact-match reward from the fixed <strong>Qwen3-4B</strong> QA model, and trains on the same budget of <strong>9,600 QA-scored memories per seed</strong>. The methods differ only in how they update the weights from those scores:</p>
