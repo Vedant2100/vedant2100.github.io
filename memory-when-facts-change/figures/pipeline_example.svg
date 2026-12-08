@@ -53,9 +53,9 @@
   <text x="28" y="168" class="hd-navy">A. Free-Text 1.7B Writer  (≤ 160 tok)</text>
   <line x1="28" y1="178" x2="404" y2="178" stroke="#c8d5e6" stroke-width="1"/>
   <text x="28" y="201" class="body">Rewrites prose notes after each session; drops old text.</text>
-  <text x="28" y="227" class="body"><tspan class="num">0.368</tspan>  Base prompt  (<tspan class="mono">"about 160 tokens"</tspan>)</text>
-  <text x="28" y="253" class="body"><tspan class="num">0.383</tspan>  <tspan class="mono">fit_terse</tspan>  (adds <tspan class="mono">"no commentary or notes"</tspan>)</text>
-  <text x="28" y="279" class="body"><tspan class="num">0.434</tspan>  GRPO  (LoRA trained on 4B QA accuracy)</text>
+  <text x="28" y="227" class="body"><tspan class="num">0.368 EM</tspan>  Base prompt  (<tspan class="mono">"about 160 tokens"</tspan>)</text>
+  <text x="28" y="253" class="body"><tspan class="num">0.383 EM</tspan>  <tspan class="mono">fit_terse</tspan>  (+ <tspan class="mono">"no commentary or notes"</tspan>)</text>
+  <text x="28" y="279" class="body"><tspan class="num">0.434 EM</tspan>  GRPO  (LoRA trained on 4B QA accuracy)</text>
   <text x="28" y="298" class="muted">Gain comes from keeping stable facts before token 160.</text>
 
   <!-- RIGHT CARD: EXTRACTION PIPELINE -->
@@ -63,8 +63,8 @@
   <text x="456" y="168" class="hd">B. Extraction Pipeline  (LLM JSON + Python)</text>
   <line x1="456" y1="178" x2="832" y2="178" stroke="#dbd8ce" stroke-width="1"/>
   <text x="456" y="201" class="body">LLM extracts <tspan class="mono">{entity, val, date, src}</tspan> → rules resolve.</text>
-  <text x="456" y="227" class="body"><tspan class="num">0.768</tspan>  32B, no cap between sessions (keeps full JSON)</text>
-  <text x="456" y="253" class="body"><tspan class="num">0.347</tspan>  32B held to 160 tok + dates (metadata overflows)</text>
-  <text x="456" y="279" class="body"><tspan class="num">0.502</tspan>  32B held to 160 tok plain (drops dates → stale)</text>
-  <text x="456" y="298" class="muted">1.7B extractor held to 160 tok drops to 0.24–0.33.</text>
+  <text x="456" y="227" class="body"><tspan class="num">0.768 EM</tspan>  32B, no cap between sessions (full JSON)</text>
+  <text x="456" y="253" class="body"><tspan class="num">0.347 EM</tspan>  32B held to 160 tok + dates (overflows)</text>
+  <text x="456" y="279" class="body"><tspan class="num">0.502 EM</tspan>  32B held to 160 tok plain (drops dates)</text>
+  <text x="456" y="298" class="muted">1.7B extractor held to 160 tok drops to 0.24–0.33 EM.</text>
 </svg>

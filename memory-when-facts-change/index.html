@@ -9,6 +9,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="blog.css?v=1" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}]});"></script>
   <link rel="canonical" href="https://vedant2100.github.io/memory-when-facts-change/" />
   <meta name="description" content="Reinforcement learning vs. preference training for a 1.7B model maintaining a 160-token memory when facts change: retention gains, rising staleness, six attempted fixes, and external benchmark transfer." />
 </head>
@@ -64,12 +67,15 @@
 
       <h2 id="overview" class="first-section">Overview</h2>
       <p>Language models start each session blank, so an agent working over days needs compact notes it can carry forward. Keeping those notes accurate fails when facts change, older claims arrive <em>after</em> newer ones, sources disagree, and a token limit cuts off details.</p>
-      <p><a href="https://www.letta.com/blog/towards-agents-that-learn/">Letta proposed</a> training memory models directly on downstream task success rather than relying on fixed prompts or rules. In my earlier runs on Letta&rsquo;s <a href="https://frontiermemory.com/blog/v1/">FrontierMemory</a> coding benchmark (<a href="/frontiermemory-analysis/">audit</a>), generated memory gave no gain over no memory because the tasks left memory little room to help. Here we build a setting where notes decide the score and train a small model (<strong>Qwen3-1.7B</strong><sup><a href="#ref16">[16]</a></sup> + LoRA<sup><a href="#ref15">[15]</a></sup>) to rewrite a <strong>160-token</strong> memory after each session, scored only by a fixed <strong>Qwen3-4B</strong> QA model at the end.</p>
+      <p><a href="https://www.letta.com/blog/towards-agents-that-learn/">Letta proposed</a> training memory models directly on downstream task success rather than relying on fixed prompts or rules. Here we build a setting where notes decide the score and train a small model (<strong>Qwen3-1.7B</strong><sup><a href="#ref16">[16]</a></sup> + LoRA<sup><a href="#ref15">[15]</a></sup>) to rewrite a <strong>160-token</strong> memory after each session, scored only by a fixed <strong>Qwen3-4B</strong> QA model at the end.</p>
+      <p>Every score below (including the numbers in Figure 1) is <strong>Exact Match (EM)</strong>, the fraction of questions answered right from the final 160-token memory, averaged over \(N = 300\) fresh episodes (\(Q = 8\) questions each) and 3 seeds or runs:</p>
+      <p>$$\text{EM} = \frac{1}{N \cdot Q} \sum_{i=1}^{N} \sum_{q=1}^{Q} \mathbb{I}\!\left[\operatorname{norm}(\hat{y}_{i,q}) \in \mathcal{A}(y_{i,q})\right]$$</p>
+      <p>where \(\hat{y}_{i,q}\) is the fixed QA model&rsquo;s reply, \(\operatorname{norm}(\cdot)\) normalizes case and punctuation, and \(\mathcal{A}(y_{i,q})\) is the set of valid aliases for the current target answer \(y_{i,q}\) (so \(\text{EM} \in [0, 1]\)).</p>
 
       <figure class="figure">
         <img src="figures/pipeline_example.svg" alt="Worked example of a changing fact across Session 1 and Session 2, comparing the 160-token free-text 1.7B writer against the JSON extraction plus Python rules pipeline." />
       </figure>
-      <p class="fig-caption"><strong>Figure 1. One changing fact through both approaches.</strong> Top: an older claim arrives after the current one under an alias. Bottom: the free-text 1.7B writer (<a href="#prompt-example">exact prompt</a>) versus a structured JSON-extraction + Python-rules pipeline.</p>
+      <p class="fig-caption"><strong>Figure 1. One changing fact through both approaches.</strong> Top: an older claim arrives after the current one under an alias. Bottom: 300-episode fresh EM for the free-text 1.7B writer (<a href="#prompt-example">exact prompt</a>) versus a structured JSON-extraction + Python-rules pipeline.</p>
 
       <p>Comparing four training methods (3 seeds each) and prompted/pipeline baselines (3 runs each) on 300 fresh episodes gives five findings:</p>
       <ul>
