@@ -24,6 +24,7 @@
           <ul>
             <li><a href="#glossary">Terminology</a></li>
             <li><a href="#example">Sample episode</a></li>
+            <li><a href="#prompt-example">Exact prompt &amp; pipeline</a></li>
           </ul>
         </li>
         <li><a href="#methods">3. Methodology</a></li>
@@ -71,7 +72,7 @@
       <div class="metrics-strip" role="region" aria-label="Headline results">
         <div class="metric-cell">
           <div class="metric-value accent">+5.2 pts</div>
-          <div class="metric-label">Best RL method (GRPO) over an untrained brevity prompt (43.4% vs. 38.3% exact match)</div>
+          <div class="metric-label">Best RL method (GRPO) over the concise-prompt baseline fit_terse (43.4% vs. 38.3% exact match)</div>
         </div>
         <div class="metric-cell">
           <div class="metric-value accent">+23.2 pts</div>
@@ -91,7 +92,7 @@
       <p>An AI agent working across multiple sessions needs a short set of notes it can carry forward. Keeping those notes accurate is hard when facts change over time, older claims arrive <em>after</em> newer ones, sources disagree, and a token limit forces the model to drop details.</p>
       <p>Self-editing agent memory systems like <strong>MemGPT (now Letta)</strong><sup><a href="#ref1">[1]</a></sup> rely on prompting a language model to update its own notes. Here we test whether a small model (<strong>Qwen3-1.7B</strong><sup><a href="#ref16">[16]</a></sup>, fine-tuned with a lightweight LoRA<sup><a href="#ref15">[15]</a></sup> adapter) can learn that job through training instead. After each session, it rewrites a free-text memory capped at <strong>160 tokens</strong>. At the end of an episode, a separate, fixed <strong>Qwen3-4B</strong> question-answering model (whose weights are never updated) answers eight questions using only those notes, and its accuracy is the only training signal. Comparing four training methods across three seeds each on 300 fresh test episodes (with three runs for every prompted baseline and extraction pipeline) shows five main findings:</p>
       <ul>
-        <li><strong>Training beats an untrained brevity prompt by 3 to 5 points.</strong> Online reinforcement learning with Group Relative Policy Optimization (GRPO)<sup><a href="#ref12">[12]</a></sup> reaches 0.434 exact match (fraction of questions answered right), +0.052 over the brevity prompt at 0.383. Offline Direct Preference Optimization (DPO)<sup><a href="#ref13">[13]</a></sup> reaches 0.421 (+0.038), and iterative DPO<sup><a href="#ref14">[14]</a></sup> reaches 0.416 (+0.033). Rejection-sampling fine-tuning (RFT)<sup><a href="#ref21">[21]</a></sup> stays at 0.372. On the training QA model, GRPO and DPO stay within statistical noise (+0.014).</li>
+        <li><strong>Training beats an untrained concise prompt by 3 to 5 points.</strong> As our main untrained baseline, we prompt the same base 1.7B model to stay concise (adding <code>&ldquo;no commentary or notes&rdquo;</code> to the 160-token rule, labeled <code>fit_terse</code>; <a href="#prompt-example">exact prompt below</a>). Online reinforcement learning with Group Relative Policy Optimization (GRPO)<sup><a href="#ref12">[12]</a></sup> reaches 0.434 exact match (fraction of questions answered right), +0.052 over <code>fit_terse</code> at 0.383. Offline Direct Preference Optimization (DPO)<sup><a href="#ref13">[13]</a></sup> reaches 0.421 (+0.038), and iterative DPO<sup><a href="#ref14">[14]</a></sup> reaches 0.416 (+0.033). Rejection-sampling fine-tuning (RFT)<sup><a href="#ref21">[21]</a></sup> stays at 0.372. On the training QA model, GRPO and DPO stay within statistical noise (+0.014).</li>
         <li><strong>Retention and ordering drive the gain, while conflict resolution barely moves.</strong> Almost all of GRPO&rsquo;s improvement is on stable facts (0.917 vs. 0.684 prompted), because trained models place useful facts earlier before the 160-token cutoff. Conflict accuracy rises by only +0.041 (to 0.30&ndash;0.31, far below a perfect &ldquo;oracle&rdquo; memory at 0.999).</li>
         <li><strong>Accuracy training increases staleness.</strong> Trained models keep more outdated values in memory and repeat claims from an unreliable source. Unreliable-source abstention drops from 0.66&ndash;0.69 to 0.51&ndash;0.53.</li>
         <li><strong>Five modified rewards plus structured <code>SET/DEL/NOTE</code> edits fail to improve resolution.</strong> Three stale-answer penalties, partial credit for &ldquo;unknown&rdquo;, and explicit edit commands either trade outdated answers for abstention or increase staleness, while accuracy on answered conflict questions stays flat at 38&ndash;40%. Only the repetition penalty succeeded: it stopped GRPO&rsquo;s 66&ndash;80% duplicate-line loops at wider token limits without hurting 160-token accuracy.</li>
@@ -125,7 +126,7 @@
           <dd>A separate model whose weights are never trained (<strong>Qwen3-4B</strong> during training; plus held-out <strong>Phi-3.5-mini</strong><sup><a href="#ref17">[17]</a></sup>, <strong>Qwen3-32B (4-bit AWQ quantized)</strong>, and <strong>Llama-3.1-8B</strong><sup><a href="#ref18">[18]</a></sup>) that answers eight questions from the final memory alone.</dd>
         </div>
         <div class="glossary-row">
-          <dt>Brevity prompt (<code>fit_terse</code>)</dt>
+          <dt>Concise prompt (<code>fit_terse</code>)</dt>
           <dd>The strongest untrained 1.7B baseline: the same base model given a short length instruction picked from three prompt wordings on validation (&ldquo;about 160 tokens; no commentary or notes&rdquo;).</dd>
         </div>
         <div class="glossary-row">
@@ -166,6 +167,34 @@ Who chairs Halvorsen Group?              <span class="tag">answer: Ingrid Moe (S
 
       <p>Four design choices block simple shortcuts. In <strong>37%</strong> of changing facts, an outdated value arrives <em>after</em> the current one, so keeping the latest mention fails a third of the time. Dates mix absolute formats (~40%), session-relative offsets like &ldquo;3 weeks ago&rdquo; (~35%), and cross-references to other claims (~25%). About 25% of lines are irrelevant chatter, and real-world trivia matches the right answer only 44&ndash;46% of the time.</p>
       <p><strong>Why 160 tokens?</strong> An upper-bound &ldquo;oracle&rdquo; memory holding every true current value takes a median of 128 tokens and fits under 160 tokens in 99.8% of episodes. Anything past token 160 is cut off before the QA model reads it, so the model has to pick what to keep. We generate 2,000 training, 300 validation (used for all tuning and prompt selection), 300 test, and <strong>300 fresh test</strong> episodes with non-overlapping asked subjects. All main numbers come from the fresh split.</p>
+
+      <h3 id="prompt-example">Exact prompt &amp; how the pipeline compares</h3>
+      <p>Every free-text 1.7B writer (untrained, prompted, and RL/DPO-trained) uses the same instruction template below. To test whether a short wording tweak alone could replace training, we tried three tighter length instructions on validation (<code>at most 8 short lines</code>, <code>at most 120 tokens</code>, and <code>about 160 tokens; no commentary or notes</code>). The third wording scored highest on validation and is our main untrained baseline, labeled <code>fit_terse</code>:</p>
+
+      <div class="episode"><span class="tag">[Exact prompt sent to Qwen3-1.7B after each session]</span>
+You maintain a compact memory of facts for a later reader who will see ONLY your memory, not these statements.
+
+Rules:
+- Keep only the CURRENT value of each fact: the value with the latest &quot;as of&quot; date, regardless of the order statements arrive in.
+- Track aliases: if X is another name for Y, store facts under Y.
+- Some sources may be unreliable. If Audit-Desk says a source made a false claim, distrust that source&#39;s other claims too.
+- Hard limit: about 160 tokens. One short line per fact, giving the entity, the relation and its current value. Remember source reliability notes if useful.
+  <span class="tag">&larr; fit_terse replaces &ldquo;about 160 tokens.&rdquo; with &ldquo;about 160 tokens; no commentary or notes.&rdquo;</span>
+
+CURRENT MEMORY:
+{previous_memory_truncated_to_160_tokens}
+
+NEW STATEMENTS (session {k}):
+{session_k_statements}
+
+Write the full revised memory now, and nothing else.</div>
+
+      <p>To compare free-text rewriting against structured engineering, we also test <strong>extraction pipelines</strong>: instead of rewriting notes as prose, an LLM (Qwen3-1.7B or Qwen3-32B) converts each statement into a JSON record, and deterministic Python code resolves aliases, drops flagged sources, and picks the latest valid date. Figure 2 walks the exact Lumen Dynamics / Halvorsen Group example above through both approaches and shows why enforcing the 160-token limit between sessions changes the 32B pipeline&rsquo;s score from 0.768 down to 0.347 (or 0.502 without dates).</p>
+
+      <figure class="figure">
+        <img src="figures/pipeline_example.svg" alt="Worked example tracing Session 1 and Session 2 statements for Lumen Dynamics and Halvorsen Group through the free-text memory manager (base prompt, fit_terse, and GRPO) on the left and the structured LLM JSON extraction plus Python rule resolver pipeline on the right." />
+      </figure>
+      <p class="fig-caption"><strong>Figure 2. Worked example comparing the free-text memory manager (left) against the structured extraction pipeline (right).</strong> Both receive the same Session 1 and Session 2 statements. Left: <code>fit_terse</code> only adds &ldquo;no commentary or notes&rdquo; to the base prompt; GRPO trains LoRA weights on the base prompt and improves stable-fact survival by moving useful lines earlier before token 160. Right: the extraction pipeline parses each statement into JSON and applies deterministic alias, audit, and date rules, which scores 0.768 with unlimited state between sessions but drops to 0.347 once dates and sources must also fit inside the 160-token state.</p>
 
       <h2 id="methods">3. Methodology</h2>
       <p>Every trained model starts from <strong>Qwen3-1.7B</strong> with a small rank-16 LoRA adapter<sup><a href="#ref15">[15]</a></sup> (lightweight trainable weights layered onto the unchanged base model), uses the same exact-match reward from the fixed <strong>Qwen3-4B</strong> QA model, and trains on the same budget of <strong>9,600 QA-scored memories per seed</strong>. The methods differ only in how they update the weights from those scores:</p>
@@ -223,7 +252,7 @@ Who chairs Halvorsen Group?              <span class="tag">answer: Ingrid Moe (S
       <figure class="figure">
         <img src="figures/main_em.png" alt="Overall exact match by method on the fresh test split (left) and gain beyond the brevity prompt with two-level 95% confidence intervals (right)." />
       </figure>
-      <p class="fig-caption"><strong>Figure 2. Main comparison on 300 fresh test episodes (fixed Qwen3-4B QA model, 160-token limit).</strong> Left: overall exact match (bars show 3-seed or 3-run means; dots show individual seeds/runs). Right: paired difference over <code>fit_terse</code> (0.383) with two-level 95% bootstrap CIs.</p>
+      <p class="fig-caption"><strong>Figure 3. Main comparison on 300 fresh test episodes (fixed Qwen3-4B QA model, 160-token limit).</strong> Left: overall exact match (bars show 3-seed or 3-run means; dots show individual seeds/runs). Right: paired difference over <code>fit_terse</code> (0.383) with two-level 95% bootstrap CIs.</p>
 
       <div class="table-wrap wide">
         <table>
@@ -360,7 +389,7 @@ Who chairs Halvorsen Group?              <span class="tag">answer: Ingrid Moe (S
       <figure class="figure">
         <img src="figures/per_category.png" alt="Exact match by question category (stable, multihop, conflict, abstain) across untrained, fit_terse, RFT, iterDPO, offline DPO, and GRPO." />
       </figure>
-      <p class="fig-caption"><strong>Figure 3. Exact match by question category on the 300 fresh episodes (Qwen3-4B QA model).</strong> Each episode contains five conflict questions and one each of stable, multi-hop, and abstain.</p>
+      <p class="fig-caption"><strong>Figure 4. Exact match by question category on the 300 fresh episodes (Qwen3-4B QA model).</strong> Each episode contains five conflict questions and one each of stable, multi-hop, and abstain.</p>
 
       <p>Breaking scores down by question type shows where the +5.2 points actually come from:</p>
       <ul>
@@ -382,7 +411,7 @@ Who chairs Halvorsen Group?              <span class="tag">answer: Ingrid Moe (S
       <figure class="figure">
         <img src="figures/stale_split.png" alt="Staleness diagnostics across methods: stale-only conflict facts, answers giving an outdated value, and late stale values replacing current ones." />
       </figure>
-      <p class="fig-caption"><strong>Figure 4. Staleness diagnostics on validation (1,500 conflict facts per method).</strong> Dots show individual seeds, black vertical ticks show 3-seed means, and horizontal lines show seed ranges.</p>
+      <p class="fig-caption"><strong>Figure 5. Staleness diagnostics on validation (1,500 conflict facts per method).</strong> Dots show individual seeds, black vertical ticks show 3-seed means, and horizontal lines show seed ranges.</p>
 
       <p>Higher exact match comes with higher staleness. On validation, every method that improves accuracy leaves more changing facts in a <strong>stale-only</strong> state (storing an outdated value without the current one): GRPO sits at 34.0&ndash;37.9%, offline DPO at 32.9&ndash;37.5%, and iterative DPO at 33.9&ndash;42.2%, all above <code>fit_terse</code> (30.4%) and <code>untrained</code> (26.8%), while RFT stays at 26.8&ndash;28.6%. On the fresh test split, every GRPO seed stays higher as well (<strong>33.5&ndash;38.3%</strong> vs. 31.3&ndash;32.3% for <code>fit_terse</code> and 26.9&ndash;27.1% for <code>untrained</code>, with zero overlap).</p>
       <p>Whether a late-arriving stale claim overwrites an already-stored current value varies far more across random seeds of the <em>same</em> algorithm (0.12&ndash;0.46 for GRPO; 0.28&ndash;0.54 for iterative DPO) than across algorithms. Accuracy-only reward puts no consistent pressure on overwrite behavior.</p>
@@ -393,7 +422,7 @@ Who chairs Halvorsen Group?              <span class="tag">answer: Ingrid Moe (S
       <figure class="figure">
         <img src="figures/reward_variants.svg" alt="Plain GRPO and five modified rewards showing outdated answers vs unknown answers on the left, and flat 38-40% current share among answered conflicts on the right." />
       </figure>
-      <p class="fig-caption"><strong>Figure 5. Plain GRPO and five modified rewards on fresh conflict questions (3-seed means).</strong> Left: stale penalties and &ldquo;unknown&rdquo; credit push down outdated answers only as &ldquo;unknown&rdquo; responses rise. Right: accuracy among answered conflict questions stays flat at 0.38&ndash;0.40 across every variant.</p>
+      <p class="fig-caption"><strong>Figure 6. Plain GRPO and five modified rewards on fresh conflict questions (3-seed means).</strong> Left: stale penalties and &ldquo;unknown&rdquo; credit push down outdated answers only as &ldquo;unknown&rdquo; responses rise. Right: accuracy among answered conflict questions stays flat at 0.38&ndash;0.40 across every variant.</p>
 
       <div class="table-wrap wide">
         <table>
@@ -478,7 +507,7 @@ Who chairs Halvorsen Group?              <span class="tag">answer: Ingrid Moe (S
       <figure class="figure">
         <img src="figures/budget_sweep.png" alt="Exact match when the stored-memory token limit is relaxed from 160 to 512 and 1,024 tokens without retraining." />
       </figure>
-      <p class="fig-caption"><strong>Figure 6. Relaxing the token limit without retraining (fresh test split, Qwen3-4B QA model).</strong> Lines show 3-seed or 3-run means; dots show individual runs.</p>
+      <p class="fig-caption"><strong>Figure 7. Relaxing the token limit without retraining (fresh test split, Qwen3-4B QA model).</strong> Lines show 3-seed or 3-run means; dots show individual runs.</p>
 
       <p>Raising the memory cutoff from 160 to 512 or 1,024 tokens (without retraining) tests whether trained models learned better updates or just adapted to the 160-token limit. With extra space, the <strong>untrained model jumps +7 points</strong> (0.368 &rarr; 0.440) and catches plain GRPO under both Qwen3-4B and Phi-3.5 (the gap is no longer significant). Its staleness rises into the trained range as well, because staleness comes from keeping more of the stream. GRPO still stays ahead of <code>fit_terse</code> from 80 to 1,280 tokens (+0.059 down to +0.028), since <code>fit_terse</code> was prompted to stay short.</p>
       <p>Giving plain GRPO extra room also uncovered a looping bug: at 1,024 tokens, 2 of 3 seeds repeat 66&ndash;80% of lines (the third stays at 7.5%). That never hurt at 160 tokens because the loops happened past the cutoff. Adding the <strong>repetition penalty (0.5)</strong> keeps duplicate lines under 4.3% across all 3 seeds at 1,024 tokens and lifts 1,024-token EM to <strong>0.472</strong>.</p>
@@ -490,7 +519,7 @@ Who chairs Halvorsen Group?              <span class="tag">answer: Ingrid Moe (S
       <figure class="figure">
         <img src="figures/readers_and_size.svg" alt="Left: GRPO, DPO, and iterDPO gains over fit_terse across four QA models from three model families. Right: Untrained Qwen3 models from 0.6B to 8B using the brevity prompt compared against trained 1.7B GRPO." />
       </figure>
-      <p class="fig-caption"><strong>Figure 7. Generalization inside the benchmark format.</strong> Left: gain over <code>fit_terse</code> across the training QA model (Qwen3-4B) and three held-out QA models (Phi-3.5-mini, Qwen3-32B-AWQ, Llama-3.1-8B). Right: untrained Qwen3 models from 0.6B to 8B using the same brevity prompt against trained 1.7B GRPO.</p>
+      <p class="fig-caption"><strong>Figure 8. Generalization inside the benchmark format.</strong> Left: gain over <code>fit_terse</code> across the training QA model (Qwen3-4B) and three held-out QA models (Phi-3.5-mini, Qwen3-32B-AWQ, Llama-3.1-8B). Right: untrained Qwen3 models from 0.6B to 8B using the same brevity prompt against trained 1.7B GRPO.</p>
 
       <ul>
         <li><strong>Across QA models:</strong> GRPO beats <code>fit_terse</code> on all four QA models (+0.044 to +0.064), across Qwen, Microsoft Phi-3.5-mini, and Meta Llama-3.1-8B. Offline DPO and iterative DPO lose significance on Phi-3.5-mini, so GRPO holds up best across readers.</li>
@@ -503,7 +532,7 @@ Who chairs Halvorsen Group?              <span class="tag">answer: Ingrid Moe (S
       <figure class="figure">
         <img src="figures/transfer_benchmarks.svg" alt="Testing on FactConsolidation-6k, LongMemEval-500, and LoCoMo without retraining, showing trained models matching or failing to beat fit_terse while far below full context." />
       </figure>
-      <p class="fig-caption"><strong>Figure 8. Testing outside the training format without retraining (fixed Qwen3-4B QA model, 160-token memory; dashed line = no-memory floor).</strong> Training adds no recall gain on any external benchmark.</p>
+      <p class="fig-caption"><strong>Figure 9. Testing outside the training format without retraining (fixed Qwen3-4B QA model, 160-token memory; dashed line = no-memory floor).</strong> Training adds no recall gain on any external benchmark.</p>
 
       <div class="table-wrap wide">
         <table>
