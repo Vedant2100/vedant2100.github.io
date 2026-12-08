@@ -134,10 +134,12 @@
 
       <h2 id="environment">2. The environment</h2>
 
-      <p>Each <strong>episode</strong> is a short stream of 3 or 4 sessions (2 during training). Every session holds
-        about 12 statements. Each statement is a dated claim from a named source, built from MQuAKE's<sup><a
-            href="#ref6">[6]</a></sup> edited facts (real entities paired with deliberately changed answers so models
-        cannot cheat using memorized trivia) and paraphrased by a language model so simple pattern-matchers fail.</p>
+      <p>We start from <strong>MQuAKE</strong><sup><a href="#ref6">[6]</a></sup>, a knowledge-editing benchmark that
+        replaces real-world Wikidata facts with counterfactual edits paired with multi-hop questions. Starting from
+        MQuAKE stops the reader from answering from pretraining trivia and gives us multi-hop chains; since MQuAKE only
+        has single-shot edits, we adapt it into 3- or 4-session <strong>episodes</strong> (2 during training, ~12
+        LLM-paraphrased dated statements per session) with out-of-order updates, aliases, chatter, and an unreliable
+        source.</p>
 
       <div class="flow">
         Session 1 + empty memory<br>
