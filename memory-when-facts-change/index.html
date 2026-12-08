@@ -77,14 +77,7 @@
       </figure>
       <p class="fig-caption"><strong>Figure 1. One changing fact through both approaches.</strong> Top: an older claim arrives after the current one under an alias. Bottom: 300-episode fresh EM for the free-text 1.7B writer (<a href="#prompt-example">exact prompt</a>) versus a structured JSON-extraction + Python-rules pipeline.</p>
 
-      <p>Comparing four training methods (3 seeds each) and prompted/pipeline baselines (3 runs each) on 300 fresh episodes gives five findings:</p>
-      <ul>
-        <li><strong>Training beats the concise prompt by 3 to 5 points.</strong> GRPO<sup><a href="#ref12">[12]</a></sup> reaches 0.434 exact match (+0.052 over <code>fit_terse</code> at 0.383), offline DPO<sup><a href="#ref13">[13]</a></sup> reaches 0.421 (+0.038), and iterative DPO<sup><a href="#ref14">[14]</a></sup> reaches 0.416 (+0.033). RFT<sup><a href="#ref21">[21]</a></sup> stays at 0.372. GRPO and DPO stay within noise (+0.014) under Qwen3-4B.</li>
-        <li><strong>Retention and ordering drive the gain, not conflict resolution.</strong> Almost all of GRPO&rsquo;s gain is on stable facts (0.917 vs. 0.684 prompted), because trained models place useful lines earlier before token 160. Conflict accuracy rises by only +0.041 (to 0.30&ndash;0.31 vs. 0.999 oracle).</li>
-        <li><strong>Accuracy training increases staleness.</strong> Trained models keep more outdated values and repeat claims from the unreliable source (unreliable-source abstention drops from 0.66&ndash;0.69 to 0.51&ndash;0.53).</li>
-        <li><strong>Five reward changes plus <code>SET/DEL/NOTE</code> edits fail to fix conflicts.</strong> Three stale penalties, &ldquo;unknown&rdquo; credit, and explicit edit commands trade stale answers for abstention or raise staleness, leaving accuracy on answered conflicts flat at 38&ndash;40%. Only the repetition penalty worked, stopping GRPO&rsquo;s 66&ndash;80% duplicate-line loops at wider limits without hurting 160-token EM.</li>
-        <li><strong>Gains stay inside this benchmark.</strong> GRPO holds its lead across four QA models, beats prompted models up to 8B overall (matching 8B on conflicts), and beats the truncated oracle on 20-session streams, but adds zero gain zero-shot on FactConsolidation-6k, LongMemEval-500, and LoCoMo.</li>
-      </ul>
+      <p><strong>The short version:</strong> Training beats the concise prompt (<code>fit_terse</code>) by 3 to 5 EM points under the 160-token cap, mostly by placing stable facts before the cutoff rather than resolving conflicts. Stored staleness rises alongside accuracy, five reward modifications plus explicit <code>SET/DEL/NOTE</code> edits fail to improve conflict resolution, and none of the gains transfer zero-shot to external chat benchmarks. Each finding is shown alongside its charts and tables in Sections <a href="#results">4</a>&ndash;<a href="#generalization">6</a>.</p>
 
       <h2 id="motivation">1. Why agent memory goes stale</h2>
       <p>Language models do not keep state across sessions, so anything an agent needs to remember has to be written down and fed back later. Existing approaches fall into three groups:</p>
