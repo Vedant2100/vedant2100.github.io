@@ -212,16 +212,11 @@ button:focus-visible {
   }
 }
 
+/* The nav spans the same width as the page, so the theme toggle lines up with
+   the right edge of the content. */
 .greedy-nav {
   min-height: 2.75rem;
-  max-width: $measure;
-
-  /* Pages with the profile sidebar have a wider text area. */
-  @media (min-width: 925px) {
-    body:has(#main > .sidebar) & {
-      max-width: none;
-    }
-  }
+  max-width: none;
 
   a {
     margin: 0 0.85rem;
