@@ -35,9 +35,8 @@ redirect_from:
 
 <section class="home-section" id="work" aria-labelledby="work-heading">
   <h2 id="work-heading">Stuff I&#39;ve done</h2>
-  <ol class="entries">
+  <ol class="entries entries--undated">
     <li class="entry">
-      <p class="entry__when">Dec 2026</p>
       <div class="entry__body">
         <h3><a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></h3>
         <p>Can a small model trained with RL keep a 160-token memory accurate across sessions when facts change, arrive out of order, or come from an unreliable source? With Qwen3-1.7B memory managers and a separate fixed Qwen3-4B QA model (3 seeds, 300 fresh episodes), GRPO beats an untrained brevity prompt by +0.052 exact match and DPO beats it by +0.033 to +0.038, though GRPO is not significantly above DPO. Most of the gain comes from keeping stable facts rather than resolving conflicts: trained models store more outdated values, and five reward changes plus an edit-command writer left accuracy on answered conflicts flat at 38–40%. Course project for CS 258.</p>
@@ -46,7 +45,6 @@ redirect_from:
     </li>
     {% comment %} Hidden for now: TrustVal, Provenance Bias
     <li class="entry">
-      <p class="entry__when">Nov 2026</p>
       <div class="entry__body">
         <h3><a href="https://github.com/Vedant2100/trustval">TrustVal</a></h3>
         <p>What does an agent do when a tool call fails ambiguously, such as a payment that commits but returns a timeout? Four containerized tasks each inject one fault and grade the final database state. Across 82+ runs, Claude Haiku 4.5, Sonnet 4.6 and GPT-5.3-Codex sometimes retried without checking and created duplicates; Sonnet 4.6 reported success in four of its five failed runs.</p>
@@ -54,7 +52,6 @@ redirect_from:
       </div>
     </li>
     <li class="entry">
-      <p class="entry__when">Nov 2026</p>
       <div class="entry__body">
         <h3><a href="https://github.com/Vedant2100/provenance-bias">Provenance Bias</a></h3>
         <p>Do tool-using agents treat a verified signature as proof that a claim is true? In 96 recorded episodes with Qwen2.5-7B, verified origin metadata cut false trust from 83% to 33%, but also cut legitimate task completion from 50% to 20%. Exploratory: one model, one seed.</p>
@@ -63,7 +60,6 @@ redirect_from:
     </li>
     {% endcomment %}
     <li class="entry">
-      <p class="entry__when">Oct–Nov 2026</p>
       <div class="entry__body">
         <h3><a href="/frontiermemory-analysis/">Why agent memory barely helped</a></h3>
         <p>An audit of the FrontierMemory benchmark using its own pipeline with a local open model. Memory distilled from about 750 past runs gave no measurable gain over no memory (+0.01 tasks solved per task, p = 0.50, preregistered), with one exception: the Word2Vec task, which a placebo of the same shape did not help.</p>
@@ -71,14 +67,12 @@ redirect_from:
       </div>
     </li>
     <li class="entry">
-      <p class="entry__when">Spring 2026</p>
       <div class="entry__body">
         <h3><a href="https://github.com/Vedant2100/w26/tree/main/CS_228">LLM reasoning strategies for navigation</a></h3>
         <p>A controlled comparison of Reactive, ReAct, Chain-of-Thought, Tree-of-Thought and Buffer-of-Thought agents in MiniGrid with Qwen2.5-7B-Instruct, tracking success, exploration and token cost. Best results: 55% success on LavaGapS6 and 20% on LavaCrossingS9N2. Advised by Prof. Yinglun Zhu.</p>
       </div>
     </li>
     <li class="entry">
-      <p class="entry__when">Spring 2026</p>
       <div class="entry__body">
         <h3><a href="/concept-erasure-analysis/">Concept erasure under stress</a></h3>
         <p>Concept-erasure methods from ESD to SPEED, tested for rank saturation, collateral damage to nearby concepts, and evasion by paraphrased prompts in text-to-image diffusion models. Course project for EE 243.</p>
