@@ -8,21 +8,21 @@ redirect_from:
   - /about.html
 ---
 
-<header class="intro">
-  <img class="intro__photo" src="/images/profile.jpg" alt="Vedant Borkute" width="132" height="132" fetchpriority="high">
-  <div class="intro__text">
-    <h1 class="intro__name">Vedant Borkute</h1>
-    <p class="intro__role">MS Computer Science, University of California, Riverside</p>
-    <p class="intro__links">
-      <a href="mailto:vbork001@ucr.edu">Email</a>
-      <a href="/files/Vedant_Borkute_Resume.pdf">CV</a>
-      <a href="https://github.com/Vedant2100">GitHub</a>
-      <a href="https://scholar.google.com/citations?user=PS_CX0AAAAAJ">Scholar</a>
-      <a href="https://www.linkedin.com/in/vedant-borkute/">LinkedIn</a>
-      <a href="https://x.com/vedant275">X</a>
-    </p>
-  </div>
-</header>
+<div class="home">
+<aside class="home__side">
+  <img class="home__photo" src="/images/profile.jpg" alt="Vedant Borkute" width="160" height="160" fetchpriority="high">
+  <h1 class="home__name">Vedant Borkute</h1>
+  <p class="home__role">MS Computer Science, University of California, Riverside</p>
+  <ul class="home__links">
+    <li><a href="mailto:vbork001@ucr.edu">Email</a></li>
+    <li><a href="/files/Vedant_Borkute_Resume.pdf">CV</a></li>
+    <li><a href="https://github.com/Vedant2100">GitHub</a></li>
+    <li><a href="https://scholar.google.com/citations?user=PS_CX0AAAAAJ">Scholar</a></li>
+    <li><a href="https://www.linkedin.com/in/vedant-borkute/">LinkedIn</a></li>
+    <li><a href="https://x.com/vedant275">X</a></li>
+  </ul>
+</aside>
+<div class="home__main">
 
 <div class="bio">
   <p>Hi! I'm Vedant. I'm a passionate explorer, currently fascinated by all things deep neural nets and the increasingly capable agents built on top of them.</p>
@@ -39,25 +39,25 @@ redirect_from:
     <li class="entry">
       <div class="entry__body">
         <h3><a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></h3>
-        <p>Can a small model trained with RL keep a 160-token memory accurate across sessions when facts change, arrive out of order, or come from an unreliable source? With Qwen3-1.7B memory managers and a separate fixed Qwen3-4B QA model (3 seeds, 300 fresh episodes), GRPO beats an untrained brevity prompt by +0.052 exact match and DPO beats it by +0.033 to +0.038, though GRPO is not significantly above DPO. Most of the gain comes from keeping stable facts rather than resolving conflicts: trained models store more outdated values, and five reward changes plus an edit-command writer left accuracy on answered conflicts flat at 38–40%. Course project for CS 258.</p>
+        <p>RL-trained 1.7B models that keep a 160-token memory accurate as facts change. GRPO and DPO beat a prompted baseline, mostly by holding on to stable facts; accuracy on conflicting updates stayed flat at 38–40%. Course project for CS 258.</p>
       </div>
     </li>
     <li class="entry">
       <div class="entry__body">
         <h3><a href="/frontiermemory-analysis/">Why agent memory barely helped</a></h3>
-        <p>An audit of Letta's <a href="https://www.frontiermemory.com/blog/v1/">FrontierMemory benchmark</a> using its own pipeline with a local open model. Memory distilled from about 750 past runs gave no measurable gain over no memory (+0.01 tasks solved per task, p = 0.50, preregistered), with one exception: the Word2Vec task, which a placebo of the same shape did not help.</p>
+        <p>An audit of Letta's <a href="https://www.frontiermemory.com/blog/v1/">FrontierMemory benchmark</a>. Memory distilled from about 750 past runs gave no measurable gain over no memory (preregistered, p = 0.50); only one task improved.</p>
       </div>
     </li>
     <li class="entry">
       <div class="entry__body">
         <h3><a href="https://github.com/Vedant2100/w26/tree/main/CS_228">LLM reasoning strategies for navigation</a></h3>
-        <p>A controlled comparison of Reactive, ReAct, Chain-of-Thought, Tree-of-Thought and Buffer-of-Thought agents in MiniGrid with Qwen2.5-7B-Instruct, tracking success, exploration and token cost. Best results: 55% success on LavaGapS6 and 20% on LavaCrossingS9N2. Advised by Prof. Yinglun Zhu.</p>
+        <p>Five reasoning strategies (Reactive, ReAct, CoT, ToT, Buffer-of-Thought) compared for Qwen2.5-7B agents in MiniGrid on success, exploration and token cost. Advised by Prof. Yinglun Zhu.</p>
       </div>
     </li>
     <li class="entry">
       <div class="entry__body">
         <h3><a href="/concept-erasure-analysis/">Concept erasure under stress</a></h3>
-        <p>Concept-erasure methods from ESD to SPEED, tested for rank saturation, collateral damage to nearby concepts, and evasion by paraphrased prompts in text-to-image diffusion models. Course project for EE 243.</p>
+        <p>Concept-erasure methods for diffusion models, from ESD to SPEED, tested for rank saturation, damage to nearby concepts and evasion by paraphrase. Course project for EE 243.</p>
       </div>
     </li>
   </ol>
@@ -117,3 +117,5 @@ redirect_from:
     <li>Volunteer, <a href="https://convention.marssociety.org/">International Mars Society Convention 2026</a>, University of Southern California, October 2026.</li>
   </ul>
 </section>
+</div>
+</div>
