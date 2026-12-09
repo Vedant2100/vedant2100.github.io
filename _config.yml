@@ -171,6 +171,7 @@ include:
   - files
 exclude:
   - DESIGN.md
+  - _scripts
   - "*.sublime-project"
   - "*.sublime-workspace"
   - .asset-cache
