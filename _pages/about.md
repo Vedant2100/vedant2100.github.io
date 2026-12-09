@@ -51,7 +51,7 @@ redirect_from:
     <li class="entry">
       <div class="entry__body">
         <h3><a href="https://github.com/Vedant2100/w26/tree/main/CS_228">LLM reasoning strategies for navigation</a></h3>
-        <p>Five reasoning strategies (Reactive, ReAct, CoT, ToT, Buffer-of-Thought) compared for Qwen2.5-7B agents in MiniGrid on success, exploration and token cost. Advised by Prof. Yinglun Zhu.</p>
+        <p>Five reasoning strategies (Reactive, ReAct, CoT, ToT, Buffer-of-Thought) compared for Qwen2.5-7B agents in MiniGrid on success, exploration and token cost.</p>
       </div>
     </li>
     <li class="entry">
