@@ -1,0 +1,30 @@
+# Vedant Borkute
+
+> MS Computer Science, University of California, Riverside (Dec 2026). Works on making LLM agents trustworthy, safe and reliable: agent evaluation, prompt-injection defenses, and memory for coding agents. Looking for research engineer and ML engineer roles starting February 2027. Contact: vbork001@ucr.edu
+
+## Research write-ups
+
+- [Training a small model to maintain memory when facts change](https://vedant2100.github.io/memory-when-facts-change/): RL-trained 1.7B models that keep a 160-token memory accurate as facts change. GRPO and DPO beat a prompted baseline, mostly by holding on to stable facts; accuracy on conflicting updates stayed flat at 38–40%.
+- [Why agent memory barely helped](https://vedant2100.github.io/frontiermemory-analysis/): An audit of Letta's FrontierMemory benchmark. Memory distilled from about 750 past runs gave no measurable gain over no memory (preregistered, p = 0.50); only one task improved.
+- [Selecting earlier task records for coding agents](https://vedant2100.github.io/fleet-mem/): An exploratory study of how historical coding-task records are retained, selected and used by later coding agents.
+- [Concept erasure under stress](https://vedant2100.github.io/concept-erasure-analysis/): Concept-erasure methods for diffusion models, from ESD to SPEED, tested for rank saturation, damage to nearby concepts and evasion by paraphrase.
+
+## Experience
+
+- Research intern, CompFly AI (Jun–Sep 2026): benchmark harness for agent governance controls covering AgentDojo prompt-injection attacks and ToolEmu high-stakes tool use; prompt-injection detection classifiers; OpenTelemetry tracing across agent turns. [Blog post](https://compfly.ai/resources/blog/agentdojo)
+- Data scientist, Finarb AI (2023–2025): demand forecasting for pharmaceutical supply chains; LLM agents for feature research and natural-language database queries.
+- B.Tech, Indian Institute of Technology Bombay.
+
+## Other projects
+
+- [Stepwise](https://github.com/Vedant2100/stepwise): learn by doing; plans steps toward a goal and grades every step of the learner's attempt.
+- [TrustVal](https://github.com/Vedant2100/trustval): how agents handle ambiguous tool failures, such as a payment that commits but times out.
+- [Provenance Bias](https://github.com/Vedant2100/provenance-bias): whether agents treat a verified signature as proof that a claim is true.
+
+## Links
+
+- [Homepage](https://vedant2100.github.io/)
+- [CV](https://vedant2100.github.io/files/Vedant_Borkute_Resume.pdf)
+- [GitHub](https://github.com/Vedant2100)
+- [Google Scholar](https://scholar.google.com/citations?user=PS_CX0AAAAAJ)
+- [LinkedIn](https://www.linkedin.com/in/vedant-borkute/)

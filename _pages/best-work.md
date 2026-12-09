@@ -1,4 +1,5 @@
 ---
+sitemap: false
 permalink: /best-work/
 title: "My Best Work to Date"
 author_profile: true
