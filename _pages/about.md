@@ -105,13 +105,8 @@ redirect_from:
   <h2 id="blog-heading">Blog</h2>
   <ul class="index index--dated">
     <li><time datetime="2026-12">Dec 2026</time> <a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></li>
-    <li><time datetime="2026-12-06">Dec 2026</time> <a href="/stalestream-analysis/">Memory when facts change: extended research log</a></li>
     <li><time datetime="2026-11">Nov 2026</time> <a href="/frontiermemory-analysis/">Why agent memory barely helped</a></li>
     <li><time datetime="2026-10-25">Oct 2026</time> <a href="/fleet-mem/">Selecting earlier task records for coding agents</a></li>
-    <li><time datetime="2026-10">Oct 2026</time> <a href="/trajectory-safety-eval/">Safety evaluation under an attack-family shift</a></li>
-    {% for post in site.posts %}{% assign year = post.date | date: "%Y" | plus: 0 %}{% if year >= 2026 and post.date <= site.time %}
-    <li><time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: "%b %Y" }}</time> <a href="{{ post.url }}">{{ post.title }}</a></li>
-    {% endif %}{% endfor %}
     <li><time datetime="2026-06">Spring 2026</time> <a href="/concept-erasure-analysis/">Concept erasure under stress</a></li>
   </ul>
 </section>
