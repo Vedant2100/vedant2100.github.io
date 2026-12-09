@@ -41,7 +41,7 @@
 $measure: 42rem;
 $wrap: 56rem;
 
-/* Two small ringed planets, one in each margin; only where the margins are wide enough. */
+/* A constellation (Orion) in the left margin and orbit lines in the right; only where the margins are wide enough. */
 @media (min-width: 1200px) {
   body::after {
     content: "";
@@ -50,12 +50,12 @@ $wrap: 56rem;
     z-index: -1;
     pointer-events: none;
     background:
-      url("/images/planet-a-light.svg") left 5vw top 24vh / 84px auto no-repeat,
-      url("/images/planet-b-light.svg") right 6vw bottom 16vh / 48px auto no-repeat;
+      url("/images/constellation-light.svg") left 5vw top 22vh / 96px auto no-repeat,
+      url("/images/orbits-light.svg") right 4.5vw bottom 14vh / 120px auto no-repeat;
   }
 
   html[data-theme="dark"] body::after {
-    background-image: url("/images/planet-a-dark.svg"), url("/images/planet-b-dark.svg");
+    background-image: url("/images/constellation-dark.svg"), url("/images/orbits-dark.svg");
   }
 }
 
