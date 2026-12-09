@@ -5,7 +5,7 @@ permalink: /timeline/
 author_profile: false
 ---
 
-<p class="page-intro">A quarterly view of the work, study, and projects shaping my path through intelligent agents and dependable ML systems.</p>
+<p class="page-intro">What I worked on, by quarter.</p>
 
 <div class="timeline" aria-label="Quarterly timeline">
   <article class="timeline__item">
@@ -15,8 +15,8 @@ author_profile: false
   </article>
   <article class="timeline__item">
     <p class="timeline__period">Q4 2025</p>
-    <h3>Expanded into systems and applied ML</h3>
-    <p>Built across computer vision, data-intensive computing, forecasting, and dependable machine learning systems through graduate coursework and projects.</p>
+    <h3>Graduate coursework</h3>
+    <p>Courses and projects in computer vision, data-intensive computing, forecasting and dependable ML systems.</p>
   </article>
   <article class="timeline__item">
     <p class="timeline__period">Q1 2026</p>
@@ -30,12 +30,12 @@ author_profile: false
   </article>
   <article class="timeline__item">
     <p class="timeline__period">Q3 2026</p>
-    <h3>Agent governance at runtime</h3>
+    <h3>Research intern at CompFly AI</h3>
     <p>Joined CompFly as a Research Intern, working on prompt-injection evaluation, runtime security monitoring, and governance for production agents. Also took on the CS GSA Treasurer role.</p>
   </article>
   <article class="timeline__item">
     <p class="timeline__period">Q4 2026</p>
     <h3>Evaluating agents and their memory</h3>
-    <p>Audited the FrontierMemory benchmark (no measurable gain from memory, preregistered), built TrustVal on how agents handle ambiguous tool failures, and ran Provenance Bias on whether agents mistake a verified source for a true claim. Started StaleStream for CS 258, and volunteered at the International Mars Society Convention at the University of Southern California.</p>
+    <p>Audited the FrontierMemory benchmark (no measurable gain from memory, preregistered). Started StaleStream for CS 258, and volunteered at the International Mars Society Convention at the University of Southern California.</p>
   </article>
 </div>

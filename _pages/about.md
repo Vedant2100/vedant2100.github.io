@@ -41,9 +41,10 @@ redirect_from:
       <div class="entry__body">
         <h3><a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></h3>
         <p>Can a small model trained with RL keep a 160-token memory accurate across sessions when facts change, arrive out of order, or come from an unreliable source? With Qwen3-1.7B memory managers and a separate fixed Qwen3-4B QA model (3 seeds, 300 fresh episodes), GRPO beats an untrained brevity prompt by +0.052 exact match and DPO beats it by +0.033 to +0.038, though GRPO is not significantly above DPO. Most of the gain comes from keeping stable facts rather than resolving conflicts: trained models store more outdated values, and five reward changes plus an edit-command writer left accuracy on answered conflicts flat at 38–40%. Course project for CS 258.</p>
-        <p class="entry__links"><a href="/memory-when-facts-change/">Write-up</a><a href="/memory-when-facts-change/slides/">Slides &amp; Notes</a><a href="https://github.com/Vedant2100/cs258-final-project/blob/main/report/pdf/report.pdf">Report</a><a href="https://github.com/Vedant2100/cs258-final-project">Code</a></p>
+        <p class="entry__links"><a href="https://github.com/Vedant2100/cs258-final-project">Code</a></p>
       </div>
     </li>
+    {% comment %} Hidden for now: TrustVal, Provenance Bias
     <li class="entry">
       <p class="entry__when">Nov 2026</p>
       <div class="entry__body">
@@ -60,12 +61,13 @@ redirect_from:
         <p class="entry__links"><a href="https://github.com/Vedant2100/provenance-bias">Code</a><a href="https://huggingface.co/spaces/Artemis2100/proof-is-not-truth">Demo</a></p>
       </div>
     </li>
+    {% endcomment %}
     <li class="entry">
       <p class="entry__when">Oct–Nov 2026</p>
       <div class="entry__body">
         <h3><a href="/frontiermemory-analysis/">Why agent memory barely helped</a></h3>
         <p>An audit of the FrontierMemory benchmark using its own pipeline with a local open model. Memory distilled from about 750 past runs gave no measurable gain over no memory (+0.01 tasks solved per task, p = 0.50, preregistered), with one exception: the Word2Vec task, which a placebo of the same shape did not help.</p>
-        <p class="entry__links"><a href="/frontiermemory-analysis/">Visual analysis</a><a href="https://github.com/Vedant2100/frontiermemory-learning">Code</a><a href="https://github.com/Vedant2100/frontiermemory-learning/blob/main/FINAL-RESULTS.md">Results</a></p>
+        <p class="entry__links"><a href="https://github.com/Vedant2100/frontiermemory-learning">Code</a></p>
       </div>
     </li>
     <li class="entry">
@@ -73,7 +75,6 @@ redirect_from:
       <div class="entry__body">
         <h3><a href="https://github.com/Vedant2100/w26/tree/main/CS_228">LLM reasoning strategies for navigation</a></h3>
         <p>A controlled comparison of Reactive, ReAct, Chain-of-Thought, Tree-of-Thought and Buffer-of-Thought agents in MiniGrid with Qwen2.5-7B-Instruct, tracking success, exploration and token cost. Best results: 55% success on LavaGapS6 and 20% on LavaCrossingS9N2. Advised by Prof. Yinglun Zhu.</p>
-        <p class="entry__links"><a href="https://github.com/Vedant2100/w26/tree/main/CS_228">Code</a></p>
       </div>
     </li>
     <li class="entry">
@@ -81,7 +82,6 @@ redirect_from:
       <div class="entry__body">
         <h3><a href="/concept-erasure-analysis/">Concept erasure under stress</a></h3>
         <p>Concept-erasure methods from ESD to SPEED, tested for rank saturation, collateral damage to nearby concepts, and evasion by paraphrased prompts in text-to-image diffusion models. Course project for EE 243.</p>
-        <p class="entry__links"><a href="/concept-erasure-analysis/">Write-up</a></p>
       </div>
     </li>
   </ol>
