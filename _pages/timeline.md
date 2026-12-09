@@ -36,6 +36,6 @@ author_profile: false
   <article class="timeline__item">
     <p class="timeline__period">Q4 2026</p>
     <h3>Evaluating agents and their memory</h3>
-    <p>Audited the FrontierMemory benchmark (no measurable gain from memory, preregistered). Started StaleStream for CS 258, and volunteered at the International Mars Society Convention at the University of Southern California.</p>
+    <p>Audited the FrontierMemory benchmark (no measurable gain from memory, preregistered), built TrustVal on how agents handle ambiguous tool failures, and ran Provenance Bias on whether agents mistake a verified source for a true claim. Started StaleStream for CS 258, and volunteered at the International Mars Society Convention at the University of Southern California.</p>
   </article>
 </div>
