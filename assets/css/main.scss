@@ -41,6 +41,10 @@
 $measure: 42rem;
 $wrap: 56rem;
 
+html[data-theme="dark"] body::before {
+  background-image: url("/images/stars-dark.svg");
+}
+
 html {
   font-size: 17px;
   -webkit-text-size-adjust: 100%;
@@ -54,8 +58,25 @@ html {
   scroll-margin-top: 4.5rem;
 }
 
-body {
+/* Faint starfield in the side margins only; it fades out before the text
+   column so nothing sits behind the writing. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("/images/stars-light.svg") 0 0 / 600px 600px;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(50% - 32rem), transparent calc(50% - 27rem), transparent calc(50% + 27rem), #000 calc(50% + 32rem));
+  mask-image: linear-gradient(to right, #000 0, #000 calc(50% - 32rem), transparent calc(50% - 27rem), transparent calc(50% + 27rem), #000 calc(50% + 32rem));
+}
+
+html {
   background: var(--global-bg-color);
+}
+
+body {
+  background: transparent;
   color: var(--global-text-color);
   font-feature-settings: "kern", "liga";
   text-rendering: optimizeLegibility;
