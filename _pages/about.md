@@ -70,16 +70,14 @@ redirect_from:
       <p class="entry__when">Jun–Sep 2026</p>
       <div class="entry__body">
         <h3>Research intern, CompFly AI</h3>
-        <p>Built a benchmark harness for agent governance controls covering AgentDojo prompt-injection attacks and ToolEmu high-stakes tool use; benchmarked small transformer classifiers for prompt-injection detection; extended OpenTelemetry tracing across agent turns, tool calls and handoffs.</p>
-        <p class="entry__links"><a href="https://compfly.ai/resources/blog/agentdojo">Blog post</a></p>
+        <p>Built a benchmark harness for agent governance controls covering AgentDojo prompt-injection attacks and ToolEmu high-stakes tool use; benchmarked small transformer classifiers for prompt-injection detection (<a href="https://compfly.ai/resources/blog/agentdojo">findings on the CompFly blog</a>); extended OpenTelemetry tracing across agent turns, tool calls and handoffs.</p>
       </div>
     </li>
     <li class="entry">
       <p class="entry__when">2023–2025</p>
       <div class="entry__body">
         <h3>Data scientist, Finarb AI</h3>
-        <p>Demand forecasting for pharmaceutical supply chains, from SARIMA and Prophet to LSTMs and TCNs, cutting MAPE by 90% against the moving-average baselines in use. Also built LLM agents for feature research and natural-language queries across databases.</p>
-        <p class="entry__links"><a href="https://www.businesswire.com/news/home/20240205191469/en/Golden-State-Medical-Supply-GSMS-selects-Finarb-Analytics-Consulting-as-its-trusted-Partner-for-AI-enabled-Demand-Forecasting-for-their-generics-business">Business impact</a></p>
+        <p>Demand forecasting for <a href="https://www.businesswire.com/news/home/20240205191469/en/Golden-State-Medical-Supply-GSMS-selects-Finarb-Analytics-Consulting-as-its-trusted-Partner-for-AI-enabled-Demand-Forecasting-for-their-generics-business">a pharmaceutical supplier's generics business</a>, from SARIMA and Prophet to LSTMs and TCNs, cutting MAPE by 90% against the moving-average baselines in use. Also built LLM agents for feature research and natural-language queries across databases.</p>
       </div>
     </li>
   </ol>
