@@ -45,7 +45,7 @@ redirect_from:
     <li class="entry">
       <div class="entry__body">
         <h3><a href="/frontiermemory-analysis/">Why agent memory barely helped</a></h3>
-        <p>An audit of the FrontierMemory benchmark using its own pipeline with a local open model. Memory distilled from about 750 past runs gave no measurable gain over no memory (+0.01 tasks solved per task, p = 0.50, preregistered), with one exception: the Word2Vec task, which a placebo of the same shape did not help.</p>
+        <p>An audit of Letta's <a href="https://www.frontiermemory.com/blog/v1/">FrontierMemory benchmark</a> using its own pipeline with a local open model. Memory distilled from about 750 past runs gave no measurable gain over no memory (+0.01 tasks solved per task, p = 0.50, preregistered), with one exception: the Word2Vec task, which a placebo of the same shape did not help.</p>
       </div>
     </li>
     <li class="entry">
