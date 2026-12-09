@@ -244,7 +244,19 @@ collections:
 defaults:
   # Published but not linked from the homepage; keep them out of the sitemap.
   - scope:
-      path: "fleet-mem"
+      path: "cs217-videos"
+    values:
+      sitemap: false
+  - scope:
+      path: "cnn-a30-optimization"
+    values:
+      sitemap: false
+  - scope:
+      path: "stalestream-analysis"
+    values:
+      sitemap: false
+  - scope:
+      path: "trajectory-safety-eval"
     values:
       sitemap: false
   - scope:
@@ -268,6 +280,7 @@ defaults:
       path: ""
       type: posts
     values:
+      sitemap: false
       layout: single
       author_profile: true
       read_time: true
