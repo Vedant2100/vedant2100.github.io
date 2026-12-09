@@ -85,11 +85,11 @@ redirect_from:
 
 <section class="home-section" id="blog" aria-labelledby="blog-heading">
   <h2 id="blog-heading">Blog</h2>
-  <ul class="index index--dated">
-    <li><time datetime="2026-12">Dec 2026</time> <a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></li>
-    <li><time datetime="2026-11">Nov 2026</time> <a href="/frontiermemory-analysis/">Why agent memory barely helped</a></li>
-    <li><time datetime="2026-10-25">Oct 2026</time> <a href="/fleet-mem/">Selecting earlier task records for coding agents</a></li>
-    <li><time datetime="2026-06">Spring 2026</time> <a href="/concept-erasure-analysis/">Concept erasure under stress</a></li>
+  <ul class="index">
+    <li><a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></li>
+    <li><a href="/frontiermemory-analysis/">Why agent memory barely helped</a></li>
+    <li><a href="/fleet-mem/">Selecting earlier task records for coding agents</a></li>
+    <li><a href="/concept-erasure-analysis/">Concept erasure under stress</a></li>
   </ul>
 </section>
 
