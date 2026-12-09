@@ -39,7 +39,7 @@ redirect_from:
     <li class="entry">
       <div class="entry__body">
         <h3><a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></h3>
-        <p>RL-trained 1.7B models that keep a 160-token memory accurate as facts change. GRPO and DPO beat a prompted baseline, mostly by holding on to stable facts; accuracy on conflicting updates stayed flat at 38–40%. Course project for CS 258.</p>
+        <p>RL-trained 1.7B models that keep a 160-token memory accurate as facts change. GRPO and DPO beat a prompted baseline, mostly by holding on to stable facts; accuracy on conflicting updates stayed flat at 38–40%.</p>
       </div>
     </li>
     <li class="entry">
@@ -57,7 +57,7 @@ redirect_from:
     <li class="entry">
       <div class="entry__body">
         <h3><a href="/concept-erasure-analysis/">Concept erasure under stress</a></h3>
-        <p>Concept-erasure methods for diffusion models, from ESD to SPEED, tested for rank saturation, damage to nearby concepts and evasion by paraphrase. Course project for EE 243.</p>
+        <p>Concept-erasure methods for diffusion models, from ESD to SPEED, tested for rank saturation, damage to nearby concepts and evasion by paraphrase.</p>
       </div>
     </li>
   </ol>
@@ -88,14 +88,14 @@ redirect_from:
 <section class="home-section" id="projects" aria-labelledby="projects-heading">
   <h2 id="projects-heading">Other projects</h2>
   <ul class="index">
-    <li><a href="https://github.com/Vedant2100/stepwise">Stepwise</a> <span>Learn by doing: plans steps toward a goal, gives each the workspace that fits it, and grades every step of your attempt instead of giving the answer (CS 205, <a href="https://trystepwise.vercel.app">try it</a>).</span></li>
+    <li><a href="https://github.com/Vedant2100/stepwise">Stepwise</a> <span>Learn by doing: plans steps toward a goal, gives each the workspace that fits it, and grades every step of your attempt instead of giving the answer (<a href="https://trystepwise.vercel.app">try it</a>).</span></li>
     <li><a href="https://github.com/Vedant2100/trustval">TrustVal</a> <span>What agents do when a tool call fails ambiguously, like a payment that commits but times out; Claude and GPT models sometimes retried blindly and created duplicates.</span></li>
     <li><a href="https://github.com/Vedant2100/provenance-bias">Provenance Bias</a> <span>Whether agents treat a verified signature as proof a claim is true; verified metadata cut false trust but also cut legitimate task completion.</span></li>
     <li><a href="https://github.com/Vedant2100/terminal_dreamgym">Terminal DreamGym</a> <span>Turns a terminal agent's failures into practice tasks, then checks recovery on held-out ones.</span></li>
-    <li><a href="https://github.com/Vedant2100/CS226-Final-Project">Vegetation anomaly pipeline</a> <span>Satellite imagery, PySpark and PostGIS for early signs of pine-beetle damage (CS 226, <a href="https://github.com/Vedant2100/CS226---Project-Report">report</a>).</span></li>
+    <li><a href="https://github.com/Vedant2100/CS226-Final-Project">Vegetation anomaly pipeline</a> <span>Satellite imagery, PySpark and PostGIS for early signs of pine-beetle damage (<a href="https://github.com/Vedant2100/CS226---Project-Report">report</a>).</span></li>
     <li><a href="https://github.com/Vedant2100/image-realiser">Image-realiser</a> <span>CLIP-based detector and purifier for synthetic-image artifacts, with Grad-CAM explanations.</span></li>
     <li><a href="https://github.com/Vedant2100/symreg">LM-JEPA for symbolic regression</a> <span>A reduced-size LM-JEPA that writes expressions in binary prefix notation (ML4SCI screening task).</span></li>
-    <li><a href="https://github.com/Vedant2100/EE269-Presentation">LLM safety and interpretability</a> <span>Paper presentation on four recent papers for EE 269 with Prof. Yinglun Zhu.</span></li>
+    <li><a href="https://github.com/Vedant2100/EE269-Presentation">LLM safety and interpretability</a> <span>A talk on four recent papers, with Prof. Yinglun Zhu.</span></li>
   </ul>
 </section>
 
