@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slides &amp; Speaker Notes: Optimizing batched CNN inference on an NVIDIA A30 without external libraries</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="slides.css?v=1" />
+  <link rel="canonical" href="https://vedant2100.github.io/cnn-a30-optimization/slides/" />
+  <meta name="description" content="Presentation slides and speaker notes for optimizing batched CNN inference on an NVIDIA A30 in plain CUDA, with a coding agent (CS/EE 217, UC Riverside)." />
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="/">Vedant Borkute</a>
+        <span class="sep">/</span>
+        <span class="current">CS/EE 217 Slides &amp; Notes</span>
+      </nav>
+
+      <div class="controls">
+        <div class="mode-toggle" role="group" aria-label="View mode">
+          <button type="button" id="btn-all" class="active" aria-pressed="true">All slides</button>
+          <button type="button" id="btn-presenter" aria-pressed="false">Presenter</button>
+        </div>
+
+        <div class="timer-group" aria-label="Presentation timer">
+          <span class="timer-readout" id="timer-readout">00:00</span>
+          <button type="button" class="timer-btn" id="timer-toggle">Start</button>
+          <button type="button" class="timer-btn" id="timer-reset">Reset</button>
+        </div>
+
+        <div class="top-links">
+          <a href="#qa" id="jump-qa">Q&amp;A</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <header class="page-header">
+      <h1>Presentation Slides &amp; Speaker Notes</h1>
+      <p class="page-subtitle">Optimizing Batched CNN Inference on an NVIDIA A30 Without External Libraries (CS/EE 217, UC Riverside), by Vedant Borkute and Sharmeen Kazi. 13 slides, about 12 minutes.</p>
+      <nav class="jump-strip" aria-label="Jump to slide">
+        <a href="#slide-01">01</a>
+        <a href="#slide-02">02</a>
+        <a href="#slide-03">03</a>
+        <a href="#slide-04">04</a>
+        <a href="#slide-05">05</a>
+        <a href="#slide-06">06</a>
+        <a href="#slide-07">07</a>
+        <a href="#slide-08">08</a>
+        <a href="#slide-09">09</a>
+        <a href="#slide-10">10</a>
+        <a href="#slide-11">11</a>
+        <a href="#slide-12">12</a>
+        <a href="#slide-13">13</a>
+        <a href="#qa">Q&amp;A</a>
+      </nav>
+    </header>
+
+    <div class="slide-list" id="slide-list">
+
+      <section class="slide-row" id="slide-01" data-index="0">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-01.png" data-label="Slide 01 / 13: Title">
+            <img src="img/slide-01.png" alt="Slide 1: Optimizing Batched CNN Inference on an NVIDIA A30 Without External Libraries" width="1512" height="851" fetchpriority="high" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>1. Title</h2><span class="slide-time">~40 sec</span></div>
+          <p>Hi everyone. We are Group 19, Vedant Borkute and Sharmeen Kazi. We picked the cnn program, which runs inference for a small convolutional network over a batch of images. Over eight journal entries we took it from about 36.5 seconds to about 149 milliseconds on Bender’s A30, a 244× speedup, and the logits still match the reference to about one part in a hundred thousand. The talk covers how we ran the coding agent, what the workload is and where its time went, and then two optimizations in depth: Tensor Cores at FP32 accuracy, and hiding the PCIe transfer behind compute.</p>
+        </div>
+      </section>
+
+      <section class="slide-row" id="slide-02" data-index="1">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-02.png" data-label="Slide 02 / 13: The workload">
+            <img src="img/slide-02.png" alt="Slide 2: The Workload: 8-Layer CNN Inference on 4,096 Images" width="1512" height="851" loading="lazy" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>2. The workload</h2><span class="slide-time">~50 sec</span></div>
+          <p>The network is VGG-style: six 3×3 convolutions with bias and ReLU, a max-pool after every second one, then two fully connected layers and an argmax. We run it over 4,096 images, which is about 1.3 teraflops of work, and 96% of that sits in conv2 through conv6. fc1 is only about 1% of the math, which matters later. The rules are plain CUDA with no libraries, and the logits have to stay within 3e-4 of the reference on hidden seeds and batch sizes, not only the public test. The A30 does about 10 teraflops of FP32 on its regular cores but 165 teraflops of FP16 on its Tensor Cores, and the second half of the talk is about using that gap without losing accuracy.</p>
+        </div>
+      </section>
+
+      <section class="slide-row" id="slide-03" data-index="2">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-03.png" data-label="Slide 03 / 13: Agent workflow">
+            <img src="img/slide-03.png" alt="Slide 3: Agent Workflow: One Profiled Change per Commit" width="1512" height="851" loading="lazy" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>3. Agent workflow</h2><span class="slide-time">~55 sec</span></div>
+          <p>Every optimization went through the same six steps. The agent profiles the current code with Nsight Systems and ptxas, proposes exactly one change, and says what it expects that change to do on the hardware. We approve it before any code is touched. The agent then implements only that change, runs our verify-and-bench script, and writes the journal entry, including when the result is a failure.</p>
+          <p>AGENTS.md is the agent’s contract: the no-library rule with an explicit forbidden list, since an agent asked to make code faster will reach for cuBLAS, plus the files it may touch and the exact commands. The most useful part was the Known Pitfalls section. Each time the agent got something wrong, we wrote it down there as a rule so it would not repeat it in a later session.</p>
+        </div>
+      </section>
+
+      <section class="slide-row" id="slide-04" data-index="3">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-04.png" data-label="Slide 04 / 13: Verification first">
+            <img src="img/slide-04.png" alt="Slide 4: Verification Before the First Optimization" width="1512" height="851" loading="lazy" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>4. Verification first</h2><span class="slide-time">~50 sec</span></div>
+          <p>Before we changed any CUDA, we wrote the verification script. It builds through the official Makefile and audits for disallowed libraries, runs the verifier on six goldens, and times five runs on an idle GPU and reports the median, because Bender is shared and a single run can be off by 2×. Only two goldens are public. We generated four more from the untouched baseline to imitate the hidden grader: a single image, odd sizes like 7 and 63 that leave partial tiles, and a different seed so the weights change. When we tried pure TF32 Tensor Cores in Entry 4, the batch 1 case failed in about three milliseconds, before we spent any time benchmarking a wrong kernel.</p>
+        </div>
+      </section>
+
+      <section class="slide-row" id="slide-05" data-index="4">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-05.png" data-label="Slide 05 / 13: Where the agent was wrong">
+            <img src="img/slide-05.png" alt="Slide 5: Where the Agent Was Wrong" width="1512" height="851" loading="lazy" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>5. Where the agent was wrong</h2><span class="slide-time">~55 sec</span></div>
+          <p>Here are four specific cases where the agent was wrong. The largest is Entry 4. The agent proposed single-pass TF32 Tensor Cores, predicted a 300 to 400× total speedup, and argued the rounding errors would cancel. They did not: the error was 67× over the limit, with 11 wrong classes. The verify gate caught it and we reverted.</p>
+          <p>In Entry 6 it predicted we would save 60 to 68 milliseconds, and we saved about 16, because one layer turned out to be memory-bound. The per-layer profile showed that, and it pointed us at the transfer problem we fixed next. The last two are environment problems: it assumed ncu would work, and it hard-coded a profiler version that broke when Bender was upgraded. Across all four, the agent’s reasoning was usually good and its predictions were optimistic, so we measured every claim.</p>
+        </div>
+      </section>
+
+      <section class="slide-row" id="slide-06" data-index="5">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-06.png" data-label="Slide 06 / 13: Initial profile">
+            <img src="img/slide-06.png" alt="Slide 6: Initial Profile: 0.035 TFLOPS, Under 0.35% of FP32 Peak" width="1512" height="851" loading="lazy" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>6. Initial profile</h2><span class="slide-time">~50 sec</span></div>
+          <p>The untouched starter took about 36.5 seconds, which is about 0.035 teraflops, under a third of a percent of the A30’s FP32 peak. Nsight Compute was not available, since hardware counters are locked for regular users on Bender, so we used Nsight Systems and ptxas. The profile showed four problems at once. It processed one image and one layer at a time, so it moved about 266× more data over PCIe than necessary and made about 155 thousand mallocs and frees.</p>
+          <p>It synchronized after every layer. It computed in double precision with no shared memory. And fc1 took 43% of kernel time for about 1% of the math, because it launched a single block per image, so 55 of the 56 SMs sat idle.</p>
+        </div>
+      </section>
+
+      <section class="slide-row" id="slide-07" data-index="6">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-07.png" data-label="Slide 07 / 13: Approaches considered">
+            <img src="img/slide-07.png" alt="Slide 7: Approaches Considered, in Profile Order" width="1512" height="851" loading="lazy" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>7. Approaches considered</h2><span class="slide-time">~50 sec</span></div>
+          <p>This table groups the approaches we considered by the bottleneck each one targets. We did not plan the order in advance; each profile told us what to fix next. First data movement, with batching and keeping everything on the GPU. Then the fc1 layer stuck on one SM, with a tiled GEMM. Then the convolutions, which had become almost all of the time.</p>
+          <p>For those we went from a tiled FP32 implicit GEMM, to a Tensor Core attempt that failed accuracy, to Winograd to cut the arithmetic, to a Tensor Core version that keeps FP32 accuracy. Then the PCIe transfer. Entry 8, forcing 100% occupancy, also failed, and we come back to it at the end. The last row is what we would try next.</p>
+        </div>
+      </section>
+
+      <section class="slide-row" id="slide-08" data-index="7">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-08.png" data-label="Slide 08 / 13: Cumulative speedup">
+            <img src="img/slide-08.png" alt="Slide 8: Cumulative Speedup, Entries 1 to 8" width="1512" height="851" loading="lazy" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>8. Cumulative speedup</h2><span class="slide-time">~45 sec</span></div>
+          <p>This chart shows cumulative speedup against the baseline for every entry. Keeping everything on the GPU and batching gave 41× on its own. The tiled FC layer added a little. Entry 3, rewriting the convolutions as a tiled implicit GEMM, reached about 60% of the A30’s FP32 peak, which told us the FP32 cores were close to their ceiling.</p>
+          <p>To go further we had to do fewer FLOPs, with Winograd, or use faster units, with Tensor Cores. The two reverted failures are shown in place. The orange bars are the two optimizations we explain next: the FP16-split Tensor Core GEMM, and the overlapped data transfer, which together took us from 177× to 244×.</p>
+        </div>
+      </section>
+
+      <section class="slide-row" id="slide-09" data-index="8">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-09.png" data-label="Slide 09 / 13: Why single-pass TF32 failed">
+            <img src="img/slide-09.png" alt="Slide 9: Optimization 1: Why Single-Pass TF32 Failed" width="1512" height="851" loading="lazy" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>9. Why single-pass TF32 failed</h2><span class="slide-time">~55 sec</span></div>
+          <p>The first optimization we highlight is Tensor Cores at FP32 accuracy, and it starts with a failure. After Entry 3 we were near the FP32 ceiling, and the A30’s TF32 Tensor Cores are 8× faster on paper, so we tried them directly. The red bar is the result: an error of 2e-2, 67× over the tolerance. TF32 keeps only 10 of FP32’s 23 mantissa bits.</p>
+          <p>That is about one part in a thousand of error per layer, and through six convolutions with ReLU it compounds to about 2%. It was also slower than expected, because the im2col index math inside the inner loop starved the Tensor Cores. That gave us two requirements: about 20 or more bits of precision, and clean dense matrix multiplies to feed the hardware. The orange bar, Entry 6, meets both, and its error matches plain FP32.</p>
+        </div>
+      </section>
+
+      <section class="slide-row" id="slide-10" data-index="9">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-10.png" data-label="Slide 10 / 13: Winograd plus a 3-term FP16 split">
+            <img src="img/slide-10.png" alt="Slide 10: Optimization 1: Winograd Plus a 3-Term FP16 Split" width="1512" height="851" loading="lazy" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>10. Winograd plus a 3-term FP16 split</h2><span class="slide-time">~75 sec</span></div>
+          <p>It took two steps. First, Winograd. For 3×3 convolutions, Winograd F(2×2, 3×3) computes each 2×2 output tile with fewer multiplies, 2.25× fewer FLOPs overall. It suited this network for two reasons. Its transform coefficients are one, minus one and one half, which are exact in floating point, so it adds no error.</p>
+          <p>And it turns each convolution into 16 dense matrix multiplies, which is the shape Tensor Cores need. Each output tile is already a 2×2 block, so we fused the max-pool into the same kernel. Second, the split. Each FP32 value becomes a high FP16 part and a low FP16 part holding the remainder, scaled by 2 to the 11 so it does not underflow. We multiply the high parts and the two cross terms on the Tensor Cores and drop the tiny low-times-low term, which recovers about 22 bits.</p>
+          <p>This follows Ootomo and Yokota’s method. The compute-heavy layers gained most, conv6 at 1.9×. conv2 gained only 1.13×, because Winograd makes its tensors 4× larger and it hit the memory-bandwidth limit. That was the gap between the agent’s prediction and the measurement.</p>
+        </div>
+      </section>
+
+      <section class="slide-row" id="slide-11" data-index="10">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-11.png" data-label="Slide 11 / 13: Overlapping PCIe copies with compute">
+            <img src="img/slide-11.png" alt="Slide 11: Optimization 2: Overlapping PCIe Copies With Compute" width="1512" height="851" loading="lazy" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>11. Overlapping PCIe copies with compute</h2><span class="slide-time">~65 sec</span></div>
+          <p>The second optimization is about the data transfer. After Entry 6, the profile showed 43 milliseconds, almost a quarter of the runtime, where the GPU waited for images to arrive over PCIe. The top row shows why: copy a chunk, compute it, copy the next, compute it, one after another. The copies were also slow, about 5 GB per second, because they came from ordinary pageable memory that the driver has to stage itself. We fixed both.</p>
+          <p>We allocate pinned host buffers once during warm-up and fill them with eight OpenMP threads, which more than doubled the transfer rate to about 12 GB per second. Then we use two streams with double-buffered device inputs, so chunk c+1 copies while chunk c computes. We record an event right after conv1 reads the input buffer, which frees that slot early instead of at the end of the chunk. Only the first chunk’s copy is still exposed. This saved 41 milliseconds, for a final 149 milliseconds and 244× overall.</p>
+        </div>
+      </section>
+
+      <section class="slide-row" id="slide-12" data-index="11">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-12.png" data-label="Slide 12 / 13: What did not work">
+            <img src="img/slide-12.png" alt="Slide 12: What Did Not Work" width="1512" height="851" loading="lazy" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>12. What did not work</h2><span class="slide-time">~60 sec</span></div>
+          <p>Three things did not work, and each one is explained by the hardware. We covered TF32 already. Entry 8 shows that more occupancy is not always better. Our Tensor Core GEMM uses about 70 registers per thread, which limits it to half occupancy. We forced it down to 40 registers with launch bounds to reach 100%.</p>
+          <p>Each thread holds 32 live accumulators plus its fragments, so the compiler spilled about 150 bytes per thread to local memory inside the hot loop. It ran 65% slower, and ptxas -v showed the spills directly. The third is a roofline limit: Winograd F(2×2) makes tensors 4× larger, so conv2 is limited by memory bandwidth and faster math barely helps it. On measurement, Bender’s GPUs are shared, so we always took the median of five runs on an idle GPU, and we used the profiler only for relative breakdowns because it adds 20 to 25% overhead to short kernels.</p>
+        </div>
+      </section>
+
+      <section class="slide-row" id="slide-13" data-index="12">
+        <div class="slide-visual">
+          <button type="button" class="slide-img-btn" data-src="img/slide-13.png" data-label="Slide 13 / 13: Takeaways and next steps">
+            <img src="img/slide-13.png" alt="Slide 13: Takeaways and Next Steps" width="1512" height="851" loading="lazy" />
+          </button>
+        </div>
+        <div class="slide-notes">
+          <div class="slide-head"><h2>13. Takeaways and next steps</h2><span class="slide-time">~60 sec</span></div>
+          <p>To sum up, three changes mattered most: getting the data onto the GPU and batching it, which was 41× on its own; the Winograd and split-FP16 Tensor Core path, which took us past the FP32 ceiling without losing accuracy; and overlapping the transfers. The agent was good at designing kernels and checking for races, and its first attempt often passed all six goldens. Its predictions were consistently optimistic, so the structure around it kept the project on track: the verify gate, our approval step, and the pitfalls log.</p>
+          <p>If we did this again, we would model memory traffic for the Winograd variants before writing code, since F(2×2) cost us on conv2 and a direct Tensor Core convolution would move far less data. We would also put Tensor Cores on fc1 and work on a feature branch from the start. Thanks, we are happy to take questions.</p>
+        </div>
+      </section>
+
+    </div>
+
+    <section class="qa-section" id="qa" data-index="13">
+      <h2>Anticipated Q&amp;A Notes</h2>
+      <div class="qa-grid">
+        <div class="qa-item">
+          <h3>Why Winograd F(2×2) and not F(4×4)?</h3>
+          <p>F(2×2) transform coefficients are 1, −1 and ±0.5, which are exact in floating point, so it added no error. F(4×4) would cut tensor expansion from 4× to 2.25× and help conv2, but its transforms use fractions that are not exact in binary, so it needs its own accuracy check against the 3e-4 limit. It is our first item of future work.</p>
+        </div>
+        <div class="qa-item">
+          <h3>Why not keep the inputs in pinned memory from the start?</h3>
+          <p>The harness hands infer() an ordinary pageable buffer, so the program has to copy it somewhere. We allocate the pinned staging buffers once during the warm-up call and reuse them, so the timed call pays only for the copies, which 8 OpenMP threads split for transfers of 1 MB or more.</p>
+        </div>
+        <div class="qa-item">
+          <h3>How do you know the result holds on the hidden inputs?</h3>
+          <p>Every change ran against six goldens, including batch 1, odd batches of 7 and 63, and a second seed with different weights, all generated from the untouched baseline. The code never caches weights across calls, because the warm-up and timed calls use different seeds.</p>
+        </div>
+        <div class="qa-item">
+          <h3>Did the agent write the kernels?</h3>
+          <p>The agent proposed and implemented each change, after we approved it. We checked each one with the verify script, reviewed the code and wrote down the reasoning in JOURNAL.md, so both of us can explain every optimization in the repository.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="presenter-bar" id="presenter-bar" aria-label="Presenter navigation">
+    <div class="presenter-nav">
+      <button type="button" id="prev-slide">Prev</button>
+      <button type="button" id="next-slide">Next</button>
+    </div>
+    <div class="presenter-dots" id="presenter-dots" aria-label="Jump to slide"></div>
+    <div class="presenter-hint">Keys: arrows to navigate, P to toggle view, T for the timer</div>
+  </div>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged slide preview">
+    <div class="lightbox-inner">
+      <img id="lightbox-img" src="" alt="" />
+      <div class="lightbox-meta">
+        <span id="lightbox-label"></span>
+        <button type="button" class="lightbox-close" id="lightbox-close">Close (Esc)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var slides = Array.prototype.slice.call(document.querySelectorAll('.slide-row'));
+      var qaSection = document.getElementById('qa');
+      var steps = slides.concat([qaSection]);
+      var currentIdx = 0;
+      var presenterMode = false;
+
+      var btnAll = document.getElementById('btn-all');
+      var btnPresenter = document.getElementById('btn-presenter');
+      var btnPrev = document.getElementById('prev-slide');
+      var btnNext = document.getElementById('next-slide');
+      var dotsWrap = document.getElementById('presenter-dots');
+      var jumpQa = document.getElementById('jump-qa');
+
+      // Build presenter jump buttons
+      steps.forEach(function (el, idx) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = idx < slides.length ? String(idx + 1).padStart(2, '0') : 'Q&A';
+        b.addEventListener('click', function () {
+          showStep(idx);
+        });
+        dotsWrap.appendChild(b);
+      });
+
+      function showStep(idx) {
+        currentIdx = Math.max(0, Math.min(steps.length - 1, idx));
+        steps.forEach(function (el, i) {
+          el.classList.toggle('is-current', i === currentIdx);
+        });
+        var dotBtns = dotsWrap.querySelectorAll('button');
+        dotBtns.forEach(function (b, i) {
+          b.classList.toggle('active', i === currentIdx);
+        });
+        btnPrev.disabled = currentIdx === 0;
+        btnNext.disabled = currentIdx === steps.length - 1;
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      function setPresenterMode(on) {
+        presenterMode = on;
+        document.body.classList.toggle('presenter-mode', on);
+        btnAll.classList.toggle('active', !on);
+        btnAll.setAttribute('aria-pressed', String(!on));
+        btnPresenter.classList.toggle('active', on);
+        btnPresenter.setAttribute('aria-pressed', String(on));
+        if (on) {
+          showStep(currentIdx);
+        } else {
+          steps.forEach(function (el) { el.classList.remove('is-current'); });
+        }
+      }
+
+      btnAll.addEventListener('click', function () { setPresenterMode(false); });
+      btnPresenter.addEventListener('click', function () { setPresenterMode(true); });
+      btnPrev.addEventListener('click', function () { showStep(currentIdx - 1); });
+      btnNext.addEventListener('click', function () { showStep(currentIdx + 1); });
+
+      jumpQa.addEventListener('click', function (e) {
+        if (presenterMode) {
+          e.preventDefault();
+          showStep(steps.length - 1);
+        }
+      });
+
+      // Simple talk timer
+      var timerReadout = document.getElementById('timer-readout');
+      var timerToggle = document.getElementById('timer-toggle');
+      var timerReset = document.getElementById('timer-reset');
+      var elapsedSec = 0;
+      var timerHandle = null;
+
+      function renderTime() {
+        var m = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+        var s = String(elapsedSec % 60).padStart(2, '0');
+        timerReadout.textContent = m + ':' + s;
+      }
+
+      function toggleTimer() {
+        if (timerHandle) {
+          clearInterval(timerHandle);
+          timerHandle = null;
+          timerToggle.textContent = 'Start';
+        } else {
+          timerHandle = setInterval(function () {
+            elapsedSec += 1;
+            renderTime();
+          }, 1000);
+          timerToggle.textContent = 'Pause';
+        }
+      }
+
+      timerToggle.addEventListener('click', toggleTimer);
+      timerReset.addEventListener('click', function () {
+        if (timerHandle) {
+          clearInterval(timerHandle);
+          timerHandle = null;
+          timerToggle.textContent = 'Start';
+        }
+        elapsedSec = 0;
+        renderTime();
+      });
+
+      // Lightbox
+      var lightbox = document.getElementById('lightbox');
+      var lightboxImg = document.getElementById('lightbox-img');
+      var lightboxLabel = document.getElementById('lightbox-label');
+      var lightboxClose = document.getElementById('lightbox-close');
+      var lightboxIdx = -1;
+
+      var slideBtns = Array.prototype.slice.call(document.querySelectorAll('.slide-img-btn'));
+
+      function openLightbox(idx) {
+        lightboxIdx = Math.max(0, Math.min(slideBtns.length - 1, idx));
+        var btn = slideBtns[lightboxIdx];
+        lightboxImg.src = btn.getAttribute('data-src');
+        lightboxImg.alt = btn.querySelector('img').alt;
+        lightboxLabel.textContent = btn.getAttribute('data-label');
+        lightbox.classList.add('open');
+      }
+
+      function closeLightbox() {
+        lightbox.classList.remove('open');
+        lightboxIdx = -1;
+      }
+
+      slideBtns.forEach(function (btn, idx) {
+        btn.addEventListener('click', function () {
+          currentIdx = idx;
+          openLightbox(idx);
+        });
+      });
+
+      lightboxClose.addEventListener('click', closeLightbox);
+      lightbox.addEventListener('click', function (e) {
+        if (e.target === lightbox) closeLightbox();
+      });
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', function (e) {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (lightbox.classList.contains('open')) {
+          if (e.key === 'Escape') { closeLightbox(); return; }
+          if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); openLightbox(lightboxIdx + 1); return; }
+          if (e.key === 'ArrowLeft') { e.preventDefault(); openLightbox(lightboxIdx - 1); return; }
+          return;
+        }
+        if (e.key === 'p' || e.key === 'P') {
+          setPresenterMode(!presenterMode);
+          return;
+        }
+        if (e.key === 't' || e.key === 'T') {
+          toggleTimer();
+          return;
+        }
+        if (presenterMode) {
+          if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+            e.preventDefault();
+            showStep(currentIdx + 1);
+          } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+            e.preventDefault();
+            showStep(currentIdx - 1);
+          } else if (e.key === 'Escape') {
+            setPresenterMode(false);
+          }
+        }
+      });
+
+      // Support URL hash like #slide-05
+      if (window.location.hash && window.location.hash.indexOf('#slide-') === 0) {
+        var n = parseInt(window.location.hash.replace('#slide-', ''), 10);
+        if (!isNaN(n) && n >= 1 && n <= slides.length) currentIdx = n - 1;
+      }
+    })();
+  </script>
+</body>
+
+</html>
