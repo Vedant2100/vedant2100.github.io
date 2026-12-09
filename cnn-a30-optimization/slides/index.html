@@ -96,9 +96,9 @@
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>3. Agent workflow</h2><span class="slide-time">~55 sec</span></div>
+          <div class="slide-head"><h2>3. Agent workflow</h2><span class="slide-time">~65 sec</span></div>
           <p>Every optimization went through the same six steps. The agent profiles the current code with Nsight Systems and ptxas, proposes exactly one change, and says what it expects that change to do on the hardware. We approve it before any code is touched. The agent then implements only that change, runs our verify-and-bench script, and writes the journal entry, including when the result is a failure.</p>
-          <p>AGENTS.md is the agent’s contract: the no-library rule with an explicit forbidden list, since an agent asked to make code faster will reach for cuBLAS, plus the files it may touch and the exact commands. The most useful part was the Known Pitfalls section. Each time the agent got something wrong, we wrote it down there as a rule so it would not repeat it in a later session.</p>
+          <p>AGENTS.md is the agent’s contract: the no-library rule with an explicit forbidden list, since an agent asked to make code faster will reach for cuBLAS, plus the files it may touch and the exact commands. The Known Pitfalls section gets one rule per mistake. After Entry 4 we added that any Tensor Core kernel must keep about 20 or more mantissa bits, because single-pass TF32 failed by 67×. After Entry 8 we added that any change to __launch_bounds__ must be checked with ptxas -v, because forcing 100% occupancy spilled registers and ran 65% slower.</p>
         </div>
       </section>
 
@@ -227,7 +227,7 @@
         </div>
         <div class="slide-notes">
           <div class="slide-head"><h2>13. Takeaways and next steps</h2><span class="slide-time">~60 sec</span></div>
-          <p>To sum up, three changes mattered most: getting the data onto the GPU and batching it, which was 41× on its own; the Winograd and split-FP16 Tensor Core path, which took us past the FP32 ceiling without losing accuracy; and overlapping the transfers. The agent was good at designing kernels and checking for races, and its first attempt often passed all six goldens. Its predictions were consistently optimistic, so the structure around it kept the project on track: the verify gate, our approval step, and the pitfalls log.</p>
+          <p>To sum up, three changes mattered most: getting the data onto the GPU and batching it, which was 41× on its own; the Winograd and split-FP16 Tensor Core path, which took us past the FP32 ceiling without losing accuracy; and overlapping the transfers. The agent was good at designing kernels and checking for races: its first versions of the FP16-split GEMM and the two-stream pipeline both passed all six goldens. Its predictions were consistently optimistic, so the structure around it kept the project on track: the verify gate, our approval step, and the pitfalls log.</p>
           <p>If we did this again, we would model memory traffic for the Winograd variants before writing code, since F(2×2) cost us on conv2 and a direct Tensor Core convolution would move far less data. We would also put Tensor Cores on fc1 and work on a feature branch from the start. Thanks, we are happy to take questions.</p>
         </div>
       </section>
