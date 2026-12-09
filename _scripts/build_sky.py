@@ -1,7 +1,7 @@
 """Build _includes/sky.html: the real sky over Joshua Tree, 21 Dec 2026, 11 pm PST.
 
 Left margin: the south, with Orion and Canis Major. Right margin: the northeast,
-with the Big Dipper and Polaris. A few named stars show their name and distance
+with the Big Dipper and Polaris. A few named stars show their name
 on hover. Star data: HYG Database v4.1 (CC BY-SA 4.0).
 """
 import csv, math, sys
@@ -41,7 +41,7 @@ FIGURES = {
     'UMa': [('Alp', 'Bet'), ('Bet', 'Gam'), ('Gam', 'Del'), ('Del', 'Alp'), ('Del', 'Eps'),
             ('Eps', 'Zet'), ('Zet', 'Eta')],
 }
-# Hover labels: name, distance. Kept to a handful.
+# Hover labels: name only. Kept to a handful.
 LABELS = {'Betelgeuse': None, 'Rigel': None, 'Sirius': None, 'Polaris': None, 'Dubhe': None}
 EXTRA_LABEL = {('Ori', 'Eps'): "Orion's Belt"}
 
@@ -53,11 +53,6 @@ def proj(alt, az, alt0, az0, k):
     x = kk * math.cos(a) * math.sin(z - z0)
     y = kk * (math.cos(a0) * math.sin(a) - math.sin(a0) * math.cos(a) * math.cos(z - z0))
     return x, y, c
-
-
-def ly(pc):
-    v = pc * 3.2616
-    return f"{v:.1f}" if v < 20 else f"{round(v, -1):,.0f}" if v < 1000 else f"{round(v, -2):,.0f}"
 
 
 def panel(cls, alt0, az0, cons, cx_frac, label_side, note=None, W=480, H=1000, scale=6.8):
@@ -75,16 +70,14 @@ def panel(cls, alt0, az0, cons, cx_frac, label_side, note=None, W=480, H=1000, s
         pts[(s['con'], s['bayer'])] = (X, Y)
         label = None
         if s['name'] in LABELS:
-            label = f"{s['name']} · {ly(s['dist'])} light-years"
+            label = s['name']
         elif (s['con'], s['bayer']) in EXTRA_LABEL:
-            label = f"{EXTRA_LABEL[(s['con'], s['bayer'])]} · about {ly(s['dist'])} light-years"
+            label = EXTRA_LABEL[(s['con'], s['bayer'])]
         dot = f'<circle cx="{X:.1f}" cy="{Y:.1f}" r="{r:.2f}" fill-opacity="{o:.2f}"/>'
         if label:
-            name, dist = label.split(' · ')
-            tx = min(max(X, 60), W - 60)
+            tx = min(max(X, 50), W - 50)
             named.append(f'<g class="sky__named"><circle class="sky__hit" cx="{X:.1f}" cy="{Y:.1f}" r="12"/>{dot}'
-                         f'<text x="{tx:.1f}" y="{Y + 22:.1f}" text-anchor="middle">{name}'
-                         f'<tspan x="{tx:.1f}" dy="17">{dist}</tspan></text></g>')
+                         f'<text x="{tx:.1f}" y="{Y + 22:.1f}" text-anchor="middle">{label}</text></g>')
         else:
             dots.append(dot)
     lines = []
