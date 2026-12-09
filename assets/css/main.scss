@@ -162,20 +162,35 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Links: underlined, so they read as links without needing colour alone. */
+/* Links: same colour as the text, with a faint underline; the accent colour
+   only appears on hover, so the page reads as text rather than a field of blue. */
 .page__content a,
 .archive a,
 .page__footer a {
-  color: var(--global-link-color);
+  color: inherit;
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.18em;
-  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
 
   &:hover {
-    color: var(--global-link-color-hover);
+    color: var(--global-link-color);
     text-decoration-color: currentColor;
   }
+}
+
+/* Project titles: plain bold text, no underline until hover. */
+.page__content .entry h3 a {
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Sidebar links: muted. */
+.page__content .home__links a {
+  color: var(--global-text-color-light);
 }
 
 a:focus-visible,
