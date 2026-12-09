@@ -1,7 +1,7 @@
 """Build _includes/sky.html: the real sky over Joshua Tree, 21 Dec 2026, 11 pm PST.
 
 Left margin: the south, with Orion and Canis Major. Right margin: the northeast,
-with the Big Dipper and Polaris. A few named stars show their name
+with the Big Dipper and Polaris. The brightest named stars show their name and distance
 on hover. Star data: HYG Database v4.1 (CC BY-SA 4.0).
 """
 import csv, math, sys
@@ -41,9 +41,9 @@ FIGURES = {
     'UMa': [('Alp', 'Bet'), ('Bet', 'Gam'), ('Gam', 'Del'), ('Del', 'Alp'), ('Del', 'Eps'),
             ('Eps', 'Zet'), ('Zet', 'Eta')],
 }
-# Hover labels: name only. Kept to a handful.
-LABELS = {'Betelgeuse': None, 'Rigel': None, 'Sirius': None, 'Polaris': None, 'Dubhe': None}
-EXTRA_LABEL = {('Ori', 'Eps'): "Orion's Belt"}
+# Hover labels (name and distance) on every named star brighter than this.
+LABEL_MAG = 2.6
+SUFFIX = {('Ori', 'Eps'): "Orion's Belt", ('Ori', 'Zet'): "Orion's Belt", ('Ori', 'Del'): "Orion's Belt"}
 
 
 def proj(alt, az, alt0, az0, k):
@@ -53,6 +53,15 @@ def proj(alt, az, alt0, az0, k):
     x = kk * math.cos(a) * math.sin(z - z0)
     y = kk * (math.cos(a0) * math.sin(a) - math.sin(a0) * math.cos(a) * math.cos(z - z0))
     return x, y, c
+
+
+def ly(pc):
+    v = pc * 3.2616
+    if v < 20:
+        return f"{v:.1f} light-years"
+    if v < 100:
+        return f"{v:.0f} light-years"
+    return f"{round(v, -1 if v < 1000 else -2):,.0f} light-years"
 
 
 def panel(cls, alt0, az0, cons, cx_frac, label_side, note=None, W=480, H=1000, scale=6.8):
@@ -69,15 +78,15 @@ def panel(cls, alt0, az0, cons, cx_frac, label_side, note=None, W=480, H=1000, s
         o = max(0.22, min(0.95, 0.22 + 0.12 * (MAXMAG - s['mag'])))
         pts[(s['con'], s['bayer'])] = (X, Y)
         label = None
-        if s['name'] in LABELS:
-            label = s['name']
-        elif (s['con'], s['bayer']) in EXTRA_LABEL:
-            label = EXTRA_LABEL[(s['con'], s['bayer'])]
+        if s['name'] and s['mag'] <= LABEL_MAG and s['dist'] < 10000:
+            name = s['name'] + (f" · {SUFFIX[(s['con'], s['bayer'])]}" if (s['con'], s['bayer']) in SUFFIX else '')
+            label = (name, ly(s['dist']))
         dot = f'<circle cx="{X:.1f}" cy="{Y:.1f}" r="{r:.2f}" fill-opacity="{o:.2f}"/>'
         if label:
-            tx = min(max(X, 50), W - 50)
+            tx = min(max(X, 70), W - 70)
             named.append(f'<g class="sky__named"><circle class="sky__hit" cx="{X:.1f}" cy="{Y:.1f}" r="12"/>{dot}'
-                         f'<text x="{tx:.1f}" y="{Y + 22:.1f}" text-anchor="middle">{label}</text></g>')
+                         f'<text x="{tx:.1f}" y="{Y + 22:.1f}" text-anchor="middle">{label[0]}'
+                         f'<tspan class="sky__dist" x="{tx:.1f}" dy="17">{label[1]}</tspan></text></g>')
         else:
             dots.append(dot)
     lines = []
