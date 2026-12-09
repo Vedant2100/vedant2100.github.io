@@ -2,9 +2,9 @@
    Various functions that we want to use within the template
    ========================================================================== */
 
-// Keep light mode as the default, while allowing visitors to opt into dark mode.
+// Dark mode is the default; visitors can opt into light mode.
 let determineThemeSetting = () => {
-  return localStorage.getItem("theme") === "dark" ? "dark" : "light";
+  return localStorage.getItem("theme") === "light" ? "light" : "dark";
 };
 
 let determineComputedTheme = () => determineThemeSetting();
