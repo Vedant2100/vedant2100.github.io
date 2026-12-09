@@ -40,14 +40,12 @@ redirect_from:
       <div class="entry__body">
         <h3><a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></h3>
         <p>Can a small model trained with RL keep a 160-token memory accurate across sessions when facts change, arrive out of order, or come from an unreliable source? With Qwen3-1.7B memory managers and a separate fixed Qwen3-4B QA model (3 seeds, 300 fresh episodes), GRPO beats an untrained brevity prompt by +0.052 exact match and DPO beats it by +0.033 to +0.038, though GRPO is not significantly above DPO. Most of the gain comes from keeping stable facts rather than resolving conflicts: trained models store more outdated values, and five reward changes plus an edit-command writer left accuracy on answered conflicts flat at 38–40%. Course project for CS 258.</p>
-        <p class="entry__links"><a href="https://github.com/Vedant2100/cs258-final-project">Code</a></p>
       </div>
     </li>
     <li class="entry">
       <div class="entry__body">
         <h3><a href="/frontiermemory-analysis/">Why agent memory barely helped</a></h3>
-        <p>An audit of the FrontierMemory benchmark using its own pipeline with a local open model. Memory distilled from about 750 past runs gave no measurable gain over no memory (+0.01 tasks solved per task, p = 0.50, preregistered), with one exception: the Word2Vec task, which a placebo of the same shape did not help.</p>
-        <p class="entry__links"><a href="https://github.com/Vedant2100/frontiermemory-learning">Code</a></p>
+        <p>An audit of Letta's <a href="https://www.frontiermemory.com/blog/v1/">FrontierMemory benchmark</a> using its own pipeline with a local open model. Memory distilled from about 750 past runs gave no measurable gain over no memory (+0.01 tasks solved per task, p = 0.50, preregistered), with one exception: the Word2Vec task, which a placebo of the same shape did not help.</p>
       </div>
     </li>
     <li class="entry">
@@ -105,13 +103,8 @@ redirect_from:
   <h2 id="blog-heading">Blog</h2>
   <ul class="index index--dated">
     <li><time datetime="2026-12">Dec 2026</time> <a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></li>
-    <li><time datetime="2026-12-06">Dec 2026</time> <a href="/stalestream-analysis/">Memory when facts change: extended research log</a></li>
     <li><time datetime="2026-11">Nov 2026</time> <a href="/frontiermemory-analysis/">Why agent memory barely helped</a></li>
     <li><time datetime="2026-10-25">Oct 2026</time> <a href="/fleet-mem/">Selecting earlier task records for coding agents</a></li>
-    <li><time datetime="2026-10">Oct 2026</time> <a href="/trajectory-safety-eval/">Safety evaluation under an attack-family shift</a></li>
-    {% for post in site.posts %}{% assign year = post.date | date: "%Y" | plus: 0 %}{% if year >= 2026 and post.date <= site.time %}
-    <li><time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: "%b %Y" }}</time> <a href="{{ post.url }}">{{ post.title }}</a></li>
-    {% endif %}{% endfor %}
     <li><time datetime="2026-06">Spring 2026</time> <a href="/concept-erasure-analysis/">Concept erasure under stress</a></li>
   </ul>
 </section>
