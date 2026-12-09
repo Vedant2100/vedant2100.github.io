@@ -35,35 +35,15 @@ redirect_from:
 
 <section class="home-section" id="work" aria-labelledby="work-heading">
   <h2 id="work-heading">Stuff I&#39;ve done</h2>
-  <ol class="entries">
+  <ol class="entries entries--undated">
     <li class="entry">
-      <p class="entry__when">Dec 2026</p>
       <div class="entry__body">
         <h3><a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></h3>
         <p>Can a small model trained with RL keep a 160-token memory accurate across sessions when facts change, arrive out of order, or come from an unreliable source? With Qwen3-1.7B memory managers and a separate fixed Qwen3-4B QA model (3 seeds, 300 fresh episodes), GRPO beats an untrained brevity prompt by +0.052 exact match and DPO beats it by +0.033 to +0.038, though GRPO is not significantly above DPO. Most of the gain comes from keeping stable facts rather than resolving conflicts: trained models store more outdated values, and five reward changes plus an edit-command writer left accuracy on answered conflicts flat at 38–40%. Course project for CS 258.</p>
         <p class="entry__links"><a href="https://github.com/Vedant2100/cs258-final-project">Code</a></p>
       </div>
     </li>
-    {% comment %} Hidden for now: TrustVal, Provenance Bias
     <li class="entry">
-      <p class="entry__when">Nov 2026</p>
-      <div class="entry__body">
-        <h3><a href="https://github.com/Vedant2100/trustval">TrustVal</a></h3>
-        <p>What does an agent do when a tool call fails ambiguously, such as a payment that commits but returns a timeout? Four containerized tasks each inject one fault and grade the final database state. Across 82+ runs, Claude Haiku 4.5, Sonnet 4.6 and GPT-5.3-Codex sometimes retried without checking and created duplicates; Sonnet 4.6 reported success in four of its five failed runs.</p>
-        <p class="entry__links"><a href="https://github.com/Vedant2100/trustval">Code</a><a href="https://github.com/Vedant2100/trustval/blob/main/RESULTS.md">Results</a></p>
-      </div>
-    </li>
-    <li class="entry">
-      <p class="entry__when">Nov 2026</p>
-      <div class="entry__body">
-        <h3><a href="https://github.com/Vedant2100/provenance-bias">Provenance Bias</a></h3>
-        <p>Do tool-using agents treat a verified signature as proof that a claim is true? In 96 recorded episodes with Qwen2.5-7B, verified origin metadata cut false trust from 83% to 33%, but also cut legitimate task completion from 50% to 20%. Exploratory: one model, one seed.</p>
-        <p class="entry__links"><a href="https://github.com/Vedant2100/provenance-bias">Code</a><a href="https://huggingface.co/spaces/Artemis2100/proof-is-not-truth">Demo</a></p>
-      </div>
-    </li>
-    {% endcomment %}
-    <li class="entry">
-      <p class="entry__when">Oct–Nov 2026</p>
       <div class="entry__body">
         <h3><a href="/frontiermemory-analysis/">Why agent memory barely helped</a></h3>
         <p>An audit of the FrontierMemory benchmark using its own pipeline with a local open model. Memory distilled from about 750 past runs gave no measurable gain over no memory (+0.01 tasks solved per task, p = 0.50, preregistered), with one exception: the Word2Vec task, which a placebo of the same shape did not help.</p>
@@ -71,14 +51,12 @@ redirect_from:
       </div>
     </li>
     <li class="entry">
-      <p class="entry__when">Spring 2026</p>
       <div class="entry__body">
         <h3><a href="https://github.com/Vedant2100/w26/tree/main/CS_228">LLM reasoning strategies for navigation</a></h3>
         <p>A controlled comparison of Reactive, ReAct, Chain-of-Thought, Tree-of-Thought and Buffer-of-Thought agents in MiniGrid with Qwen2.5-7B-Instruct, tracking success, exploration and token cost. Best results: 55% success on LavaGapS6 and 20% on LavaCrossingS9N2. Advised by Prof. Yinglun Zhu.</p>
       </div>
     </li>
     <li class="entry">
-      <p class="entry__when">Spring 2026</p>
       <div class="entry__body">
         <h3><a href="/concept-erasure-analysis/">Concept erasure under stress</a></h3>
         <p>Concept-erasure methods from ESD to SPEED, tested for rank saturation, collateral damage to nearby concepts, and evasion by paraphrased prompts in text-to-image diffusion models. Course project for EE 243.</p>
@@ -107,13 +85,14 @@ redirect_from:
       </div>
     </li>
   </ol>
-  <p class="section-more"><a href="/timeline/">Full timeline</a></p>
 </section>
 
 <section class="home-section" id="projects" aria-labelledby="projects-heading">
   <h2 id="projects-heading">Other projects</h2>
   <ul class="index">
-    <li><a href="https://github.com/Vedant2100/straightshot">Study Loop</a> <span>A tutor in a single chat that builds an interactive workspace for whatever you want to learn and rewrites its teaching playbook from your results.</span></li>
+    <li><a href="https://github.com/Vedant2100/stepwise">Stepwise</a> <span>Learn by doing: plans steps toward a goal, gives each the workspace that fits it, and grades every step of your attempt instead of giving the answer (CS 205, <a href="https://trystepwise.vercel.app">try it</a>).</span></li>
+    <li><a href="https://github.com/Vedant2100/trustval">TrustVal</a> <span>What agents do when a tool call fails ambiguously, like a payment that commits but times out; Claude and GPT models sometimes retried blindly and created duplicates.</span></li>
+    <li><a href="https://github.com/Vedant2100/provenance-bias">Provenance Bias</a> <span>Whether agents treat a verified signature as proof a claim is true; verified metadata cut false trust but also cut legitimate task completion.</span></li>
     <li><a href="https://github.com/Vedant2100/terminal_dreamgym">Terminal DreamGym</a> <span>Turns a terminal agent's failures into practice tasks, then checks recovery on held-out ones.</span></li>
     <li><a href="https://github.com/Vedant2100/CS226-Final-Project">Vegetation anomaly pipeline</a> <span>Satellite imagery, PySpark and PostGIS for early signs of pine-beetle damage (CS 226, <a href="https://github.com/Vedant2100/CS226---Project-Report">report</a>).</span></li>
     <li><a href="https://github.com/Vedant2100/image-realiser">Image-realiser</a> <span>CLIP-based detector and purifier for synthetic-image artifacts, with Grad-CAM explanations.</span></li>
@@ -125,9 +104,15 @@ redirect_from:
 <section class="home-section" id="blog" aria-labelledby="blog-heading">
   <h2 id="blog-heading">Blog</h2>
   <ul class="index index--dated">
-    {% for post in site.posts %}{% assign year = post.date | date: "%Y" | plus: 0 %}{% if year >= 2026 and post.date <= site.time and post.sitemap != false %}
+    <li><time datetime="2026-12">Dec 2026</time> <a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></li>
+    <li><time datetime="2026-12-06">Dec 2026</time> <a href="/stalestream-analysis/">Memory when facts change: extended research log</a></li>
+    <li><time datetime="2026-11">Nov 2026</time> <a href="/frontiermemory-analysis/">Why agent memory barely helped</a></li>
+    <li><time datetime="2026-10-25">Oct 2026</time> <a href="/fleet-mem/">Selecting earlier task records for coding agents</a></li>
+    <li><time datetime="2026-10">Oct 2026</time> <a href="/trajectory-safety-eval/">Safety evaluation under an attack-family shift</a></li>
+    {% for post in site.posts %}{% assign year = post.date | date: "%Y" | plus: 0 %}{% if year >= 2026 and post.date <= site.time %}
     <li><time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: "%b %Y" }}</time> <a href="{{ post.url }}">{{ post.title }}</a></li>
     {% endif %}{% endfor %}
+    <li><time datetime="2026-06">Spring 2026</time> <a href="/concept-erasure-analysis/">Concept erasure under stress</a></li>
   </ul>
 </section>
 
