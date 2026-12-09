@@ -26,7 +26,7 @@ author_profile: false
   <article class="timeline__item">
     <p class="timeline__period">Q2 2026</p>
     <h3>Research projects in agents and vision</h3>
-    <p>Developed the AI navigation study, prepared the EE 269 paper presentation, and advanced work in concept erasure and synthetic-image detection.</p>
+    <p>Developed the AI navigation study, gave a talk on LLM safety and interpretability, and advanced work in concept erasure and synthetic-image detection.</p>
   </article>
   <article class="timeline__item">
     <p class="timeline__period">Q3 2026</p>
@@ -36,6 +36,6 @@ author_profile: false
   <article class="timeline__item">
     <p class="timeline__period">Q4 2026</p>
     <h3>Evaluating agents and their memory</h3>
-    <p>Audited the FrontierMemory benchmark (no measurable gain from memory, preregistered), built TrustVal on how agents handle ambiguous tool failures, and ran Provenance Bias on whether agents mistake a verified source for a true claim. Started StaleStream for CS 258, and volunteered at the International Mars Society Convention at the University of Southern California.</p>
+    <p>Audited the FrontierMemory benchmark (no measurable gain from memory, preregistered), built TrustVal on how agents handle ambiguous tool failures, and ran Provenance Bias on whether agents mistake a verified source for a true claim. Started the memory-when-facts-change project, and volunteered at the International Mars Society Convention at the University of Southern California.</p>
   </article>
 </div>
