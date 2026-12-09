@@ -41,27 +41,7 @@
 $measure: 42rem;
 $wrap: 56rem;
 
-/* Two small ringed planets, one in each margin; only where the margins are wide enough. */
-@media (min-width: 1200px) {
-  body::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background:
-      url("/images/planet-a-light.svg") left 5vw top 24vh / 84px auto no-repeat,
-      url("/images/planet-b-light.svg") right 6vw bottom 16vh / 48px auto no-repeat;
-  }
 
-  html[data-theme="dark"] body::after {
-    background-image: url("/images/planet-a-dark.svg"), url("/images/planet-b-dark.svg");
-  }
-}
-
-html[data-theme="dark"] body::before {
-  background-image: url("/images/stars-dark.svg");
-}
 
 html {
   font-size: 17px;
@@ -76,17 +56,79 @@ html {
   scroll-margin-top: 4.5rem;
 }
 
-/* Faint starfield in the side margins only; it fades out before the text
-   column so nothing sits behind the writing. */
-body::before {
-  content: "";
+/* The real night sky over Joshua Tree (21 Dec, 11 pm), drawn by _includes/sky.html:
+   Orion and Canis Major in the left margin, the Big Dipper and Polaris in the right.
+   Faded out before the text column; a few named stars label themselves on hover. */
+.sky {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
-  background: url("/images/stars-light.svg") 0 0 / 600px 600px;
+  color: #475569;
   -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(50% - 32rem), transparent calc(50% - 27rem), transparent calc(50% + 27rem), #000 calc(50% + 32rem));
   mask-image: linear-gradient(to right, #000 0, #000 calc(50% - 32rem), transparent calc(50% - 27rem), transparent calc(50% + 27rem), #000 calc(50% + 32rem));
+}
+
+html[data-theme="dark"] .sky {
+  color: #cbd5e1;
+}
+
+.sky__panel {
+  position: absolute;
+  top: 0;
+  height: 100vh;
+  width: auto;
+  fill: currentColor;
+}
+
+.sky__south { left: 0; }
+.sky__north { right: 0; }
+
+.sky__lines line,
+.sky__pointer {
+  stroke: currentColor;
+  stroke-width: 0.8;
+  stroke-opacity: 0.42;
+}
+
+.sky__pointer {
+  stroke-dasharray: 2 5;
+  stroke-opacity: 0.3;
+}
+
+.sky__named {
+  pointer-events: auto;
+}
+
+.sky__hit {
+  fill: transparent;
+}
+
+.sky__named text {
+  font: 15px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.sky__named:hover text {
+  opacity: 0.9;
+}
+
+.sky__note text {
+  font-size: 12px;
+}
+
+#main {
+  position: relative;
+  z-index: 1;
+}
+
+.page__footer {
+  z-index: 1; /* already absolutely positioned by the theme */
+}
+
+@media (max-width: 924px) {
+  .sky { display: none; }
 }
 
 html {
