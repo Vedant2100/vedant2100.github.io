@@ -256,40 +256,62 @@ button:focus-visible {
 
 /* ---- Homepage ---------------------------------------------------------- */
 
-.intro {
-  display: flex;
-  gap: 1.5rem;
-  align-items: center;
-  margin-bottom: 1.75rem;
+/* Homepage: vertical profile sidebar on the left, content on the right. */
+#main > .page:has(.home) {
+  max-width: $wrap;
 }
 
-.intro__photo {
-  flex: none;
-  width: 132px;
-  height: 132px;
+@media (min-width: 925px) {
+  .page__content .home {
+    display: grid;
+    grid-template-columns: 10rem minmax(0, $measure);
+    column-gap: 3rem;
+    align-items: start;
+  }
+
+  .home__side {
+    position: sticky;
+    top: 4.5rem;
+  }
+}
+
+.home__photo {
+  display: block;
+  width: 100%;
+  max-width: 10rem;
+  height: auto;
+  aspect-ratio: 1;
   object-fit: cover;
   border-radius: 4px;
 }
 
-.page__content .intro__name {
-  margin: 0;
-  font-size: 2rem;
+.page__content .home__name {
+  margin: 0.85rem 0 0;
+  font-size: 1.15rem;
   font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
+  line-height: 1.25;
 }
 
-.intro__role {
-  margin: 0.3rem 0 0.6rem;
+.page__content .home__role {
+  margin: 0.25rem 0 0.9rem;
   color: var(--global-text-color-light);
+  font-size: 0.88rem;
+  line-height: 1.4;
 }
 
-.intro__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+.page__content .home__links {
   margin: 0;
-  font-size: 0.94rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.92rem;
+
+  li {
+    margin: 0 0 0.3rem;
+  }
+}
+
+.home__main > .bio {
+  margin-top: 0;
 }
 
 .bio p {
@@ -316,14 +338,14 @@ button:focus-visible {
   display: grid;
   grid-template-columns: 7.5rem minmax(0, 1fr);
   column-gap: 1.25rem;
-  margin: 0 0 1.75rem;
+  margin: 0 0 2.25rem;
 
   &:last-child {
     margin-bottom: 0;
   }
 
   h3 {
-    margin: 0 0 0.3rem;
+    margin: 0 0 0.4rem;
     font-size: 1.05rem;
     line-height: 1.35;
   }
@@ -385,18 +407,22 @@ button:focus-visible {
 }
 
 @media (max-width: 600px) {
-  .intro {
-    align-items: flex-start;
-    gap: 1rem;
+  .home__photo {
+    max-width: 96px;
   }
 
-  .intro__photo {
-    width: 84px;
-    height: 84px;
+  .page__content .home__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+
+    li {
+      margin: 0;
+    }
   }
 
-  .page__content .intro__name {
-    font-size: 1.6rem;
+  .home__side {
+    margin-bottom: 1.75rem;
   }
 
   .page__content .entry,
