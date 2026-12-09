@@ -85,11 +85,11 @@ redirect_from:
 
 <section class="home-section" id="blog" aria-labelledby="blog-heading">
   <h2 id="blog-heading">Blog</h2>
-  <ul class="index index--dated">
-    <li><time datetime="2026-12">Dec 2026</time> <a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></li>
-    <li><time datetime="2026-11">Nov 2026</time> <a href="/frontiermemory-analysis/">Why agent memory barely helped</a></li>
-    <li><time datetime="2026-10-25">Oct 2026</time> <a href="/fleet-mem/">Selecting earlier task records for coding agents</a></li>
-    <li><time datetime="2026-06">Spring 2026</time> <a href="/concept-erasure-analysis/">Concept erasure under stress</a></li>
+  <ul class="index">
+    <li><a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></li>
+    <li><a href="/frontiermemory-analysis/">Why agent memory barely helped</a></li>
+    <li><a href="/fleet-mem/">Selecting earlier task records for coding agents</a></li>
+    <li><a href="/concept-erasure-analysis/">Concept erasure under stress</a></li>
   </ul>
 </section>
 
@@ -98,13 +98,18 @@ redirect_from:
   <ul class="index">
     <li><a href="https://github.com/Vedant2100/stepwise">Stepwise</a> <span>Learn by doing: plans steps toward a goal, gives each the workspace that fits it, and grades every step of your attempt instead of giving the answer (<a href="https://trystepwise.vercel.app">try it</a>).</span></li>
     <li><a href="https://github.com/Vedant2100/trustval">TrustVal</a> <span>What agents do when a tool call fails ambiguously, like a payment that commits but times out; Claude and GPT models sometimes retried blindly and created duplicates.</span></li>
-    <li><a href="https://github.com/Vedant2100/provenance-bias">Provenance Bias</a> <span>Whether agents treat a verified signature as proof a claim is true; verified metadata cut false trust but also cut legitimate task completion.</span></li>
-    <li><a href="https://github.com/Vedant2100/terminal_dreamgym">Terminal DreamGym</a> <span>Turns a terminal agent's failures into practice tasks, then checks recovery on held-out ones.</span></li>
-    <li><a href="https://github.com/Vedant2100/CS226-Final-Project">Vegetation anomaly pipeline</a> <span>Satellite imagery, PySpark and PostGIS for early signs of pine-beetle damage (<a href="https://github.com/Vedant2100/CS226---Project-Report">report</a>).</span></li>
-    <li><a href="https://github.com/Vedant2100/image-realiser">Image-realiser</a> <span>CLIP-based detector and purifier for synthetic-image artifacts, with Grad-CAM explanations.</span></li>
-    <li><a href="https://github.com/Vedant2100/symreg">LM-JEPA for symbolic regression</a> <span>A reduced-size LM-JEPA that writes expressions in binary prefix notation (ML4SCI screening task).</span></li>
-    <li><a href="https://github.com/Vedant2100/EE269-Presentation">LLM safety and interpretability</a> <span>A presentation on four recent papers.</span></li>
   </ul>
+  <details class="more">
+    <summary>More</summary>
+    <ul class="index">
+      <li><a href="https://github.com/Vedant2100/provenance-bias">Provenance Bias</a> <span>Whether agents treat a verified signature as proof a claim is true; verified metadata cut false trust but also cut legitimate task completion.</span></li>
+      <li><a href="https://github.com/Vedant2100/terminal_dreamgym">Terminal DreamGym</a> <span>Turns a terminal agent's failures into practice tasks, then checks recovery on held-out ones.</span></li>
+      <li><a href="https://github.com/Vedant2100/CS226-Final-Project">Vegetation anomaly pipeline</a> <span>Satellite imagery, PySpark and PostGIS for early signs of pine-beetle damage (<a href="https://github.com/Vedant2100/CS226---Project-Report">report</a>).</span></li>
+      <li><a href="https://github.com/Vedant2100/image-realiser">Image-realiser</a> <span>CLIP-based detector and purifier for synthetic-image artifacts, with Grad-CAM explanations.</span></li>
+      <li><a href="https://github.com/Vedant2100/symreg">LM-JEPA for symbolic regression</a> <span>A reduced-size LM-JEPA that writes expressions in binary prefix notation (ML4SCI screening task).</span></li>
+      <li><a href="https://github.com/Vedant2100/EE269-Presentation">LLM safety and interpretability</a> <span>A presentation on four recent papers.</span></li>
+    </ul>
+  </details>
 </section>
 
 <section class="home-section" id="misc" aria-labelledby="misc-heading">
