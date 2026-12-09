@@ -26,7 +26,7 @@ author_profile: false
   <article class="timeline__item">
     <p class="timeline__period">Q2 2026</p>
     <h3>Research projects in agents and vision</h3>
-    <p>Developed the AI navigation study, gave a talk on LLM safety and interpretability, and advanced work in concept erasure and synthetic-image detection.</p>
+    <p>Developed the AI navigation study, gave a presentation on LLM safety and interpretability, and advanced work in concept erasure and synthetic-image detection.</p>
   </article>
   <article class="timeline__item">
     <p class="timeline__period">Q3 2026</p>

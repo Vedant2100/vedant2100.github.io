@@ -51,7 +51,7 @@ redirect_from:
     <li class="entry">
       <div class="entry__body">
         <h3><a href="https://github.com/Vedant2100/w26/tree/main/CS_228">LLM reasoning strategies for navigation</a></h3>
-        <p>Five reasoning strategies (Reactive, ReAct, CoT, ToT, Buffer-of-Thought) compared for Qwen2.5-7B agents in MiniGrid on success, exploration and token cost. Advised by Prof. Yinglun Zhu.</p>
+        <p>Five reasoning strategies (Reactive, ReAct, CoT, ToT, Buffer-of-Thought) compared for Qwen2.5-7B agents in MiniGrid on success, exploration and token cost.</p>
       </div>
     </li>
     <li class="entry">
@@ -70,19 +70,27 @@ redirect_from:
       <p class="entry__when">Jun–Sep 2026</p>
       <div class="entry__body">
         <h3>Research intern, CompFly AI</h3>
-        <p>Built a benchmark harness for agent governance controls covering AgentDojo prompt-injection attacks and ToolEmu high-stakes tool use; benchmarked small transformer classifiers for prompt-injection detection; extended OpenTelemetry tracing across agent turns, tool calls and handoffs.</p>
-        <p class="entry__links"><a href="https://compfly.ai/resources/blog/agentdojo">Blog post</a></p>
+        <p>Built a benchmark harness for agent governance controls covering AgentDojo prompt-injection attacks and ToolEmu high-stakes tool use; benchmarked small transformer classifiers for prompt-injection detection (<a href="https://compfly.ai/resources/blog/agentdojo">findings on the CompFly blog</a>); extended OpenTelemetry tracing across agent turns, tool calls and handoffs.</p>
       </div>
     </li>
     <li class="entry">
       <p class="entry__when">2023–2025</p>
       <div class="entry__body">
         <h3>Data scientist, Finarb AI</h3>
-        <p>Demand forecasting for pharmaceutical supply chains, from SARIMA and Prophet to LSTMs and TCNs, cutting MAPE by 90% against the moving-average baselines in use. Also built LLM agents for feature research and natural-language queries across databases.</p>
-        <p class="entry__links"><a href="https://www.businesswire.com/news/home/20240205191469/en/Golden-State-Medical-Supply-GSMS-selects-Finarb-Analytics-Consulting-as-its-trusted-Partner-for-AI-enabled-Demand-Forecasting-for-their-generics-business">Business impact</a></p>
+        <p>Demand forecasting for <a href="https://www.businesswire.com/news/home/20240205191469/en/Golden-State-Medical-Supply-GSMS-selects-Finarb-Analytics-Consulting-as-its-trusted-Partner-for-AI-enabled-Demand-Forecasting-for-their-generics-business">a pharmaceutical supplier's generics business</a>, from SARIMA and Prophet to LSTMs and TCNs, cutting MAPE by 90% against the moving-average baselines in use. Also built LLM agents for feature research and natural-language queries across databases.</p>
       </div>
     </li>
   </ol>
+</section>
+
+<section class="home-section" id="blog" aria-labelledby="blog-heading">
+  <h2 id="blog-heading">Blog</h2>
+  <ul class="index index--dated">
+    <li><time datetime="2026-12">Dec 2026</time> <a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></li>
+    <li><time datetime="2026-11">Nov 2026</time> <a href="/frontiermemory-analysis/">Why agent memory barely helped</a></li>
+    <li><time datetime="2026-10-25">Oct 2026</time> <a href="/fleet-mem/">Selecting earlier task records for coding agents</a></li>
+    <li><time datetime="2026-06">Spring 2026</time> <a href="/concept-erasure-analysis/">Concept erasure under stress</a></li>
+  </ul>
 </section>
 
 <section class="home-section" id="projects" aria-labelledby="projects-heading">
@@ -95,17 +103,7 @@ redirect_from:
     <li><a href="https://github.com/Vedant2100/CS226-Final-Project">Vegetation anomaly pipeline</a> <span>Satellite imagery, PySpark and PostGIS for early signs of pine-beetle damage (<a href="https://github.com/Vedant2100/CS226---Project-Report">report</a>).</span></li>
     <li><a href="https://github.com/Vedant2100/image-realiser">Image-realiser</a> <span>CLIP-based detector and purifier for synthetic-image artifacts, with Grad-CAM explanations.</span></li>
     <li><a href="https://github.com/Vedant2100/symreg">LM-JEPA for symbolic regression</a> <span>A reduced-size LM-JEPA that writes expressions in binary prefix notation (ML4SCI screening task).</span></li>
-    <li><a href="https://github.com/Vedant2100/EE269-Presentation">LLM safety and interpretability</a> <span>A talk on four recent papers, with Prof. Yinglun Zhu.</span></li>
-  </ul>
-</section>
-
-<section class="home-section" id="blog" aria-labelledby="blog-heading">
-  <h2 id="blog-heading">Blog</h2>
-  <ul class="index index--dated">
-    <li><time datetime="2026-12">Dec 2026</time> <a href="/memory-when-facts-change/">Training a small model to maintain memory when facts change</a></li>
-    <li><time datetime="2026-11">Nov 2026</time> <a href="/frontiermemory-analysis/">Why agent memory barely helped</a></li>
-    <li><time datetime="2026-10-25">Oct 2026</time> <a href="/fleet-mem/">Selecting earlier task records for coding agents</a></li>
-    <li><time datetime="2026-06">Spring 2026</time> <a href="/concept-erasure-analysis/">Concept erasure under stress</a></li>
+    <li><a href="https://github.com/Vedant2100/EE269-Presentation">LLM safety and interpretability</a> <span>A presentation on four recent papers.</span></li>
   </ul>
 </section>
 
