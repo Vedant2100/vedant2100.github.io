@@ -105,11 +105,9 @@
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>3. The dataset: what one episode looks like</h2><span class="slide-time">~1:00</span></div>
-          <p>Before jumping into RL algorithms, let me show you what the data actually looks like, because the whole point of this benchmark is to make simple shortcuts fail.</p>
-          <p>I started from MQuAKE, a counterfactual knowledge-editing benchmark that replaces real-world facts with fictional ones. Why counterfactual facts? Because if I ask an LLM where a real company is headquartered, it can just guess from pretraining without using memory at all. Here, real-world trivia matches the right answer less than half the time, and MQuAKE also gives us clean two-step reasoning chains.</p>
-          <p>I turned those facts into multi-session streams, two sessions during training and three to four at test time, with about twelve paraphrased dated statements per session plus 25% irrelevant filler. Look at the example on the left. In Session 1, Source-A says Lumen Dynamics is in Oslo, and Source-C introduces an alias, &ldquo;LD Corp.&rdquo; Then Session 1 is thrown away. In Session 2, Source-B updates LD Corp&rsquo;s headquarters to Bergen, three weeks ago. Right after that, Source-D arrives late with an older August 2022 claim saying Troms&oslash;, and an audit desk flags Source-D as unreliable. That happens in 37% of our changing facts, just like the old Chase receipt arriving late.</p>
-          <p>At the very end, we test eight questions shown on the right: five about changing facts where the latest valid date wins, one stable fact that never changed, one two-step question chaining two facts together, and one abstain question where the right answer is &ldquo;unknown.&rdquo;</p>
+          <div class="slide-head"><h2>3. The dataset: what one episode looks like</h2><span class="slide-time">~0:40</span></div>
+          <p>First, here is what the dataset looks like. I adapted MQuAKE, a counterfactual knowledge-editing benchmark that replaces real-world facts with fictional ones so the QA model can&rsquo;t guess from pretraining trivia, into multi-session streams: 1,200 training episodes (two sessions each) and 300 untouched fresh test episodes (three to four sessions each).</p>
+          <p>On the left, Session 1 gives dated statements, an alias (&ldquo;LD Corp&rdquo;), and 25% filler, then gets discarded. Session 2 updates HQ to Bergen, followed by an older August 2022 claim arriving late from Source-D, which an audit desk flags as unreliable. That late-arriving stale claim happens in 37% of conflicts, just like the Chase receipt. At the end, we ask eight questions: five changing, one stable, one two-step, and one &ldquo;unknown.&rdquo;</p>
         </div>
       </section>
 
@@ -120,25 +118,22 @@
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>4. Environment and reward loop</h2><span class="slide-time">~0:45</span></div>
-          <p>Now let&rsquo;s put that dataset into a learning loop. We use two separate language models shown in the diagram: a small 1.7-billion-parameter memory manager that we train with LoRA, which I&rsquo;ll refer to as the writer from here on, and a separate, fixed 4-billion-parameter QA model whose weights never change, which I&rsquo;ll call the reader.</p>
-          <p>After each session, the writer reads its previous memory plus the new session and rewrites its notes in plain text. Then we hard-truncate those notes at 160 tokens and throw the original session away. One quick clarification: 160 tokens is the persistent memory cap, not the model&rsquo;s context window. Whatever doesn&rsquo;t fit in those 160 tokens is gone forever.</p>
-          <p>After the final session, the fixed 4B reader gets only that 160-token memory and answers the eight questions. The fraction it gets right, exact match, is the episode reward. Why keep the reader fixed? Because if we trained the reader too, the system could cheat by getting better at answering questions. Keeping the reader fixed forces every single point of improvement to come from writing better memory. In RL terms, this is a small POMDP: past sessions are hidden state, rewriting memory is the action, and QA accuracy is a delayed terminal reward.</p>
+          <div class="slide-head"><h2>4. Environment and reward loop</h2><span class="slide-time">~0:35</span></div>
+          <p>Now we wrap that into an RL loop with two models shown here: a trainable 1.7B memory manager with LoRA, which I&rsquo;ll call the writer, and a separate, fixed 4B QA model, which I&rsquo;ll call the reader.</p>
+          <p>After each session, the writer rewrites its notes, we truncate them to 160 tokens, a persistent memory cap (not the context window) chosen tight enough that raw transcripts can&rsquo;t fit, forcing the writer to decide what to keep or overwrite, and discard the session. At the end, the fixed reader answers the eight questions from that memory alone, and exact match is the reward. Keeping the reader fixed forces every gain to come from better memory. In RL terms, it&rsquo;s a POMDP with a delayed terminal reward.</p>
         </div>
       </section>
 
       <section class="slide-row" id="slide-05" data-index="4">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-05.png?v=9" data-label="Slide 05 / 14: How we train the writer">
-            <img src="img/slide-05.png?v=9" alt="Slide 5: How We Train the Writer: Four Methods, Same Budget" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-05.png?v=10" data-label="Slide 05 / 14: Why these four methods?">
+            <img src="img/slide-05.png?v=10" alt="Slide 5: Why These Four Methods? An RL Ablation Ladder" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>5. How we train the writer</h2><span class="slide-time">~0:55</span></div>
-          <p>Once you have an environment and a reward, the natural ML question is: do you actually need online RL, or do simpler post-training methods work just as well?</p>
-          <p>To make the comparison fair, every method starts from the same Qwen3-1.7B model with a lightweight LoRA adapter, uses the exact same QA reward, and gets the exact same budget of 9,600 scored memories per seed. Note that matches the number of scored rollouts, not wall-clock compute.</p>
-          <p>Think of the four methods on the left as a ladder of how strongly they use that reward signal. At the bottom, RFT is pure imitation: generate several candidate memories, pick the best one per prompt state if it beats average, and do supervised fine-tuning on it. Offline DPO steps up by building preference pairs once from the base model, explicitly pushing good memories up and bad ones down. Iterative DPO refreshes those pairs three times using the updated model so it learns from its own new mistakes. And GRPO is full online RL: on every step it samples eight candidate memories for an episode and reinforces whichever ones beat the group average.</p>
-          <p>We compare all four against the untrained model, a concise prompt picked on validation, and structured JSON-extraction pipelines. Every trained method gets three random seeds, evaluated on 300 untouched fresh episodes with two-level 95% bootstrap confidence intervals, plus three held-out QA readers from other model families.</p>
+          <div class="slide-head"><h2>5. Why these four methods?</h2><span class="slide-time">~0:45</span></div>
+          <p>Rather than throwing algorithms at the problem out of the box, I chose four methods as a step-by-step RL ablation on the same 1.7B model, same reward, and same budget of 9,600 scored memories per seed.</p>
+          <p>First, RFT imitates only the best rollout per prompt state above mean, testing whether positive-only signal is enough. Second, Offline DPO adds negative contrast using static winner-loser pairs from the base model, without online RL. Third, Iterative DPO refreshes those pairs on-policy over three rounds to test whether fixing distribution shift closes the gap. Fourth, GRPO is full critic-free online RL, using the group average of eight rollouts per episode as a baseline, which avoids a separate critic model on two 24-GB GPUs. We evaluate three seeds on 300 fresh episodes against prompting and JSON pipelines.</p>
         </div>
       </section>
 
@@ -149,12 +144,9 @@
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>6. Main result</h2><span class="slide-time">~0:50</span></div>
-          <p>So, does training actually work? Yes, under the 160-token cap.</p>
-          <p>Start with the anchors on the left chart. With no memory at all, accuracy is about 13%, mostly from saying &ldquo;unknown&rdquo; on the abstain question. With an oracle memory holding the exact ground truth, accuracy reaches 98%. So memory really decides the score, and there&rsquo;s huge headroom.</p>
-          <p>Now look at our main baseline: the same untrained 1.7B model with a concise prompt hits 38.3%. GRPO climbs to 43.4%, a solid +5.2-point gain, and both offline and iterative DPO also beat the prompt clearly. Meanwhile, RFT stays flat at 37.2%, which tells us that pushing down bad memories matters, not just imitating good ones. Between GRPO and DPO, the gap is only 1.4 points, within noise on our training reader.</p>
-          <p>One important fairness check on the structured pipelines. The uncapped 32B pipeline at 76.8% keeps an unlimited database between sessions, so it isn&rsquo;t budget-matched. Once you hold a 32B pipeline to 160 tokens, a plain-fact version actually beats GRPO at 50.2%, though with higher staleness. As soon as you ask it to keep dates and sources so it can resolve conflicts, it overflows 160 tokens and drops to 34.7%, below trained 1.7B GRPO.</p>
-          <p>So training works. Now comes the much more interesting question: what did the model actually learn to get those five points?</p>
+          <div class="slide-head"><h2>6. Main result</h2><span class="slide-time">~0:35</span></div>
+          <p>Does training work? Yes. No memory scores 13% and oracle memory hits 98%, so memory drives the task. Against our concise-prompt baseline at 38.3%, GRPO climbs to 43.4% (+5.2 points), and both DPOs also beat prompting significantly. Meanwhile, RFT stays flat at 37.2%, showing that negative signal really matters. GRPO versus DPO is within noise on the 4B reader.</p>
+          <p>On pipelines, the uncapped 32B database (76.8%) isn&rsquo;t budget-matched; held to 160 tokens, a 32B plain-fact pipeline hits 50.2% with higher staleness, while keeping dates and sources drops it to 34.7%.</p>
         </div>
       </section>
 
@@ -165,11 +157,9 @@
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>7. What did the model learn?</h2><span class="slide-time">~0:50</span></div>
-          <p>To find out, I split the score by question type, and the bar chart tells the story immediately.</p>
-          <p>Look at the blue bars on the right: stable facts, the ones that never change, shoot up by more than 23 points under GRPO, from 68% all the way to 92%. Now look at the green bars, the changing facts we actually care about. They barely budge, moving only 4 points from 26% to 30%, while the oracle is at 99.9%. Now to be fair, changing facts are five of the eight questions, so that small 4-point lift still contributes meaningfully to the overall score. Still, conflict accuracy remains pretty weak.</p>
-          <p>So I opened up the actual memory outputs to see what changed. Here&rsquo;s the surprise: GRPO didn&rsquo;t learn to write shorter, tighter summaries. Its raw output is still about 238 tokens, basically identical to the untrained model at 240. Instead, it learned to front-load. Roughly 89 to 96% of the correct facts it writes now land before the 160-token cutoff, compared with 80% untrained.</p>
-          <p>In other words, training mostly taught the model to retain more facts and push them to the front, not to reason through contradictions.</p>
+          <div class="slide-head"><h2>7. What did the model learn?</h2><span class="slide-time">~0:30</span></div>
+          <p>So what did training actually learn? Breaking accuracy down by question type shows stable facts jumping 23 points under GRPO, from 68% to 92%, while changing facts move only 4 points, from 26% to 30% against a 99.9% oracle. Since conflicts are five of eight questions, both lift overall EM, yet conflict accuracy stays weak.</p>
+          <p>Inspecting the memories shows the mechanism: raw output length stays around 238 tokens (vs. 240 untrained), but 89 to 96% of right facts move before token 160, versus 80% untrained.</p>
         </div>
       </section>
 
@@ -180,10 +170,8 @@
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>8. The plot twist: staleness rises</h2><span class="slide-time">~0:45</span></div>
-          <p>And that leads to a counterintuitive plot twist: as accuracy goes up, the memories actually get more stale.</p>
-          <p>Let&rsquo;s make &ldquo;stale-only&rdquo; concrete using our Chase and Amex example. A memory is stale-only on a fact if it holds onto the canceled Chase card while Amex is missing. On the left panel, every method that improves accuracy also pushes stale-only facts higher. On fresh test episodes, GRPO is stale-only on 34 to 38% of changing facts, above both the concise prompt at 31 to 32% and the untrained model at 27%, with zero seed overlap. And in the middle panel, the reader outputs outdated answers more often too.</p>
-          <p>Why would RL make staleness worse? Because our reward only scores exact match at the end. Telling the reader an outdated value scores zero, and having no answer at all also scores zero. So from the policy&rsquo;s point of view, there is no extra penalty for keeping an old value, only upside for losing fewer facts overall.</p>
+          <div class="slide-head"><h2>8. The plot twist: staleness rises</h2><span class="slide-time">~0:25</span></div>
+          <p>Here is the plot twist: accuracy goes up, yet stored memories get more stale. A memory is stale-only if it keeps the canceled Chase card while Amex is missing. On fresh episodes, GRPO&rsquo;s stale-only rate rises to 34&ndash;38%, above the concise prompt (31&ndash;32%) and untrained (27%) with zero seed overlap. Why? Exact-match reward gives zero to both an outdated answer and &ldquo;unknown,&rdquo; so keeping more preserves old facts too.</p>
         </div>
       </section>
 
@@ -194,11 +182,9 @@
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>9. Can reward shaping fix it?</h2><span class="slide-time">~0:55</span></div>
-          <p>If you&rsquo;re taking an RL class, your very first instinct here is probably: okay, fix the reward! If outdated answers are bad, penalize them.</p>
-          <p>That&rsquo;s exactly what I tried, and it turned into a textbook example of reward misspecification. I tested three stale-answer penalties at weights 0.25, 0.5, and 1.0, plus partial credit for saying &ldquo;unknown,&rdquo; plus replacing free text with explicit <code>SET</code>, <code>DEL</code>, and <code>NOTE</code> edit commands.</p>
-          <p>Look at the left panel. As the penalty gets stronger, the orange bars, outdated answers, really do drop from 35% down to 16%. At first glance it looks like it worked. But look at the grey bars right next to them: &ldquo;unknown&rdquo; answers explode to 60.5%. Now look at the right panel, which asks: out of the conflict questions the model actually tries to answer, how often is it right? It is completely flat, stuck at 38 to 40% across every single reward variant. The penalty didn&rsquo;t teach the model to compare dates; it just taught it to stay quiet.</p>
-          <p>Even explicit <code>SET</code>, <code>DEL</code>, and <code>NOTE</code> commands made staleness worse, because RL learned it was safer to accumulate <code>NOTE</code> lines and almost never call <code>DEL</code>. One reward tweak did work cleanly: adding a 0.5 repetition penalty eliminated duplicate-line loops at 1,024 tokens with zero accuracy drop.</p>
+          <div class="slide-head"><h2>9. Can reward shaping fix it?</h2><span class="slide-time">~0:35</span></div>
+          <p>The natural RL reaction is to fix the reward by penalizing outdated answers. I tested three stale penalties (0.25, 0.5, 1.0), partial credit for saying &ldquo;unknown,&rdquo; and explicit <code>SET</code>, <code>DEL</code>, and <code>NOTE</code> edits.</p>
+          <p>It turned into a textbook reward-misspecification failure. Stronger penalties cut outdated answers from 35% to 16% only by pushing &ldquo;unknown&rdquo; answers to 60.5%. Among conflicts the model actually tries to answer on the right, accuracy stays completely flat at 38 to 40%. Explicit edits also raised staleness because RL avoided <code>DEL</code>. Only a 0.5 repetition penalty worked, eliminating loops at zero EM cost.</p>
         </div>
       </section>
 
@@ -209,10 +195,8 @@
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>10. Sanity check: relaxing the 160-token cap</h2><span class="slide-time">~0:45</span></div>
-          <p>At this point, we have a clear hypothesis: training mainly taught the model how to pack facts into 160 tokens, not how to resolve conflicts. There&rsquo;s a really simple sanity check for that. What happens if we just widen the memory cap at test time to 512 or 1,024 tokens, without any retraining?</p>
-          <p>If GRPO had learned genuine conflict reasoning, it should stay ahead when memory is generous. Instead, look at the grey curve for the untrained base model: as soon as you give it room, it jumps about 7 points and catches GRPO under both Qwen3-4B and Phi-3.5. Better yet, the untrained model&rsquo;s staleness also climbs right into the trained range at 1,024 tokens, confirming that staleness is a byproduct of keeping more of the stream.</p>
-          <p>Widening the cap also exposed a hidden failure in plain GRPO: two of the three seeds fall into repetition loops, repeating 66 to 80% of lines past token 160, which our 0.5 repetition penalty fixes cleanly. One fair caveat: since we only trained at 160 tokens, this doesn&rsquo;t prove training directly at 1,024 tokens wouldn&rsquo;t behave differently.</p>
+          <div class="slide-head"><h2>10. Sanity check: relaxing the 160-token cap</h2><span class="slide-time">~0:25</span></div>
+          <p>As a sanity check, I relaxed the cap to 512 and 1,024 tokens at test time without retraining. The untrained model gains 7 points and catches GRPO on both Qwen3-4B and Phi-3.5, while its staleness rises into the trained range. That confirms staleness tracks retention. Widening the cap also exposed repetition loops in two of three plain GRPO seeds, fixed by our repetition penalty.</p>
         </div>
       </section>
 
@@ -223,10 +207,8 @@
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>11. Generalization inside our format</h2><span class="slide-time">~0:40</span></div>
-          <p>Before testing outside our benchmark, I ran three stress tests inside the same format to check whether GRPO&rsquo;s gain was just overfitting to one setup.</p>
-          <p>First, on the left, I swapped out the 4B training reader for three completely unseen QA models: Phi-3.5, Qwen3-32B, and Llama-3.1-8B. GRPO keeps a clean +4.4 to +6.4 point lead across all four readers, while both DPO variants lose significance on Phi-3.5. Second, on the right, I compared trained 1.7B GRPO against much larger untrained Qwen3 models using the concise prompt. Trained 1.7B beats prompted 8B overall by almost 5 points, and matches 8B on conflicts. Third, even though it was only trained on two-session episodes, it keeps about a 6-point lead all the way out to 20-session streams.</p>
-          <p>So inside this dated-statement format, the learned policy is genuinely robust.</p>
+          <div class="slide-head"><h2>11. Generalization inside our format</h2><span class="slide-time">~0:25</span></div>
+          <p>Inside our synthetic format, GRPO holds up across three stress tests. First, swapping to three unseen readers (Phi-3.5, Qwen3-32B, Llama-3.1-8B), GRPO keeps a +4.4 to +6.4 point lead across all four, while DPO loses significance on Phi. Second, trained 1.7B beats prompted writers up to 8B overall and matches 8B on conflicts. Third, trained on two sessions, it keeps a +6 point lead out to 20 sessions.</p>
         </div>
       </section>
 
@@ -237,10 +219,8 @@
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>12. Zero-shot transfer to real chat</h2><span class="slide-time">~0:40</span></div>
-          <p>Now for the reality check: if we take these trained writers with no extra training and drop them onto real multi-session chat benchmarks, do the gains carry over? No.</p>
-          <p>LongMemEval-500 in the middle is the clearest example. Trained GRPO gets 14.3%, basically tied with the concise prompt at 13.9%, and way below 45.8% when the reader gets full relevant context. The same thing happens on LoCoMo across nearly two thousand questions, and on full FactConsolidation every 160-token writer sits near the floor.</p>
-          <p>Real multi-turn conversations are far denser and structured completely differently from synthetic dated fact streams. So we can&rsquo;t claim this produces a general-purpose agent memory system yet. Transferring memory training to real dialogue is still an open problem.</p>
+          <div class="slide-head"><h2>12. Zero-shot transfer to real chat</h2><span class="slide-time">~0:25</span></div>
+          <p>Now the reality check: does this transfer zero-shot to real multi-session chat? No. On LongMemEval-500, GRPO scores 14.3%, basically tied with the concise prompt at 13.9% and far below 45.8% with full context. The same holds on LoCoMo and FactConsolidation. Real dialogue is far denser than synthetic fact streams, so transfer remains open.</p>
         </div>
       </section>
 
@@ -251,9 +231,8 @@
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>13. Code status, known issues, and compute</h2><span class="slide-time">~0:25</span></div>
-          <p>Briefly on engineering and reproducibility. Everything behind these charts is public: the episode generator, a Hugging Face TRL-compatible reward wrapper, all training and reward-variant scripts, and the bootstrap analysis on GitHub, plus the generated dataset splits on Hugging Face (raw checkpoints and outputs are omitted).</p>
-          <p>All 127 runs totaled 212 GPU-hours on a single two-GPU RTX 3090 machine. Two known engineering issues are documented and controlled for: minor vLLM greedy decoding noise with LoRA (handled via 3-run baselines and saved-memory re-scoring) and Phi-3.5 list-parse failures on 14 to 19% of episodes (handled using pairwise parsed episodes).</p>
+          <div class="slide-head"><h2>13. Code status, known issues, and compute</h2><span class="slide-time">~0:15</span></div>
+          <p>The code, TRL reward wrapper, and dataset splits are public on GitHub and Hugging Face (raw checkpoints omitted). All 127 jobs took 212 GPU-hours on two 3090s, with minor vLLM decoding noise and Phi-3.5 parsing failures documented and controlled for.</p>
         </div>
       </section>
 
@@ -264,12 +243,9 @@
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>14. Takeaways</h2><span class="slide-time">~0:45</span></div>
-          <p>Let me leave you with three takeaways.</p>
-          <p>First, training works for retention: RL and preference tuning add 3 to 5 points under a tight 160-token memory cap, and GRPO generalizes cleanly across readers, model sizes, and 20-session streams.</p>
-          <p>Second, retention is not conflict resolution. Accuracy rises alongside staleness, conflict handling stays weak, and outcome-level stale penalties mostly teach the model to abstain instead of picking the right date.</p>
-          <p>Third, if we want dedicated memory models that truly update beliefs, end-of-episode QA accuracy isn&rsquo;t enough. We need memory-level update supervision, directly rewarding the model for keeping Amex when that old Chase receipt shows up, and we need to run this training loop directly on realistic multi-session dialogue.</p>
-          <p>Remembering more information is useful. Remembering the right information is a different learning problem. Thank you.</p>
+          <div class="slide-head"><h2>14. Takeaways</h2><span class="slide-time">~0:30</span></div>
+          <p>To wrap up: first, RL and DPO add 3 to 5 points under a tight 160-token budget by improving retention. Second, retention is not conflict resolution: staleness rises with accuracy, and outcome-level stale penalties mostly buy abstention. Third, future memory models need direct memory-level update supervision, rewarding keeping Amex when the old Chase receipt arrives, and training directly on real dialogue.</p>
+          <p>Remembering more is useful, but remembering the right thing is a different learning problem. Thank you.</p>
         </div>
       </section>
 
