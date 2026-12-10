@@ -83,13 +83,13 @@
 
       <section class="slide-row" id="slide-02" data-index="1">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-02.png?v=6" data-label="Slide 02 / 13: Why LLM agent memory goes stale">
-            <img src="img/slide-02.png?v=6" alt="Slide 2: Why LLM Agent Memory Goes Stale" width="1512" height="851" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-02.png?v=7" data-label="Slide 02 / 13: Why LLM agent memory goes stale">
+            <img src="img/slide-02.png?v=7" alt="Slide 2: Why LLM Agent Memory Goes Stale" width="1512" height="851" />
           </button>
         </div>
         <div class="slide-notes">
           <div class="slide-head"><h2>2. Why LLM agent memory goes stale</h2><span class="slide-time">~35 sec</span></div>
-          <p>Imagine an AI assistant. In January, you tell it you live in Riverside. In February, you move to San Francisco. Later, it reads an older email mentioning Riverside. Should it overwrite San Francisco with the outdated address? Scale that to thousands of sessions, conflicting sources, and a tight memory cap.</p>
+          <p>Consider a persistent coding agent working on a repo over months. In January, PR 14 records that staging runs on AWS. In March, PR 41 migrates staging to GCP. In April, the agent reads an older design doc mentioning AWS. Should it overwrite GCP with the outdated AWS config? Scale that to hundreds of threads, conflicting sources, and a tight memory cap.</p>
           <p>Prompted systems like MemGPT/Letta let models edit their own notes, and recent work like MemAgent and Memory-R1 trains memory writers directly. My question: does training on downstream QA accuracy actually teach conflict resolution, or just keeping more information?</p>
         </div>
       </section>
@@ -154,7 +154,7 @@
         </div>
         <div class="slide-notes">
           <div class="slide-head"><h2>7. Staleness rises alongside accuracy</h2><span class="slide-time">~30 sec</span></div>
-          <p>That leads to a counterintuitive result: accuracy goes up, yet stored memories become more stale. Back to our example, a memory is stale-only if it keeps Riverside while San Francisco is missing.</p>
+          <p>That leads to a counterintuitive result: accuracy goes up, yet stored memories become more stale. Back to our coding agent example, a memory is stale-only if it keeps AWS while GCP is missing.</p>
           <p>On fresh episodes, GRPO&rsquo;s stale-only rate rises to 33.5 to 38.3%, compared with 31.3 to 32.3% for the concise prompt and 26.9 to 27.1% untrained, with zero seed overlap. Training loses fewer facts overall, which preserves both current and outdated values. The root cause is the reward: giving an outdated answer and saying &ldquo;unknown&rdquo; both receive zero.</p>
         </div>
       </section>
