@@ -103,7 +103,7 @@
         </div>
         <div class="slide-notes">
           <div class="slide-head"><h2>3. Environment and reward loop</h2><span class="slide-time">~55 sec</span></div>
-          <p>Here is the loop. Each episode has several sessions of dated statements from named sources, built from MQuAKE (real-world facts intentionally changed to fictional values) and paraphrased so simple regex rules fail, with about 25% filler chatter mixed in. After Session 1, the 1.7B model writes a free-text memory, anything past 160 tokens gets cut off, and Session 1 is discarded. In Session 2, the model only sees its previous memory and the new statements, and rewrites the memory again.</p>
+          <p>Here is the loop. Each episode has several sessions of dated statements from named sources, built from MQuAKE (real-world facts intentionally changed to fictional values) and paraphrased so simple regex rules fail, with about 25% filler messages mixed in. After Session 1, the 1.7B model writes a free-text memory, anything past 160 tokens gets cut off, and Session 1 is discarded. In Session 2, the model only sees its previous memory and the new statements, and rewrites the memory again.</p>
           <p>At the end of the episode, the fixed 4B QA model reads only that final 160-token memory and answers eight questions: five about changing facts where the latest valid date wins, one stable fact that never changed, one two-step question that chains a changed fact with a second fact, and one question whose answer is &ldquo;unknown.&rdquo; Exact match (the fraction answered right) is the reward.</p>
           <p>We added a few constraints so simple heuristics do not solve it. In 37% of changing facts, an older claim shows up after the current one, so keeping whatever came last fails a third of the time. Dates mix absolute formats, session-relative offsets, and references to earlier reports. Entities use aliases, one source gets caught making a false claim in an audit correction, and real-world knowledge matches the right answer less than half the time.</p>
         </div>
@@ -118,7 +118,7 @@
         <div class="slide-notes">
           <div class="slide-head"><h2>4. Methodology</h2><span class="slide-time">~50 sec</span></div>
           <p>Every trained method starts from the same Qwen3-1.7B model with a lightweight LoRA adapter (rank 16), uses the same 4B QA exact-match reward, and gets the same budget of 9,600 scored memories per seed.</p>
-          <p>I compared four methods: GRPO, which samples eight candidate memories per episode and reinforces the better ones; offline DPO on preference pairs sampled from the base model; three rounds of iterative DPO that resamples fresh candidates each round; and rejection-sampling fine-tuning, which just trains on the best candidate when it beats the episode average. For baselines, I used the base untrained 1.7B model, an untrained brevity prompt I label <code>fit_terse</code> on the plots, and structured extraction pipelines.</p>
+          <p>I compared four methods: GRPO, which samples eight candidate memories per episode and reinforces the better ones; offline DPO on preference pairs sampled from the base model; three rounds of iterative DPO that resamples fresh candidates each round; and rejection-sampling fine-tuning, which just trains on the best candidate per prompt state when it beats the state average. For baselines, I used the base untrained 1.7B model, an untrained concise prompt, and structured extraction pipelines.</p>
           <p>Every trained method has three random seeds, and every prompted baseline and pipeline was run three times to account for decoding noise. All main numbers come from 300 untouched fresh episodes, using a two-level bootstrap that resamples both training seeds and test episodes for 95% confidence intervals.</p>
         </div>
       </section>
@@ -126,12 +126,12 @@
       <section class="slide-row" id="slide-05" data-index="4">
         <div class="slide-visual">
           <button type="button" class="slide-img-btn" data-src="img/slide-05.png" data-label="Slide 05 / 13: Main result">
-            <img src="img/slide-05.png" alt="Slide 5: Main Result: Training Beats a Brevity Prompt by 3 to 5 Points" width="1512" height="851" loading="lazy" />
+            <img src="img/slide-05.png" alt="Slide 5: Main Result: Training Beats a Concise Prompt by 3 to 5 Points" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
           <div class="slide-head"><h2>5. Main result</h2><span class="slide-time">~55 sec</span></div>
-          <p>On the 300 fresh episodes with the 4B QA model, GRPO reaches 43.4% exact match, which is 5.2 points above the brevity prompt at 38.3%. Offline DPO gets 42.1% (+3.8 points), and iterative DPO gets 41.6% (+3.3 points). All three beat the brevity prompt. Rejection-sampling fine-tuning lands at 37.2%, slightly below it, so pushing down bad memories matters.</p>
+          <p>On the 300 fresh episodes with the 4B QA model, GRPO reaches 43.4% exact match, which is 5.2 points above the concise prompt at 38.3%. Offline DPO gets 42.1% (+3.8 points), and iterative DPO gets 41.6% (+3.3 points). All three beat the concise prompt. Rejection-sampling fine-tuning lands at 37.2%, slightly below it, so pushing down bad memories matters.</p>
           <p>GRPO has the highest average here, though its gap over offline DPO is only 1.4 points and the confidence interval crosses zero. At the top of the chart, the 32B extraction pipeline reaches 76.8%, but it keeps every extracted claim in an unlimited list between sessions and only cuts at the very end. If you hold pipelines to the same 160-token limit between sessions, a 1.7B pipeline drops to 33.2%, and a 32B pipeline that keeps dates and sources drops to 34.7%, both well below trained 1.7B GRPO.</p>
         </div>
       </section>
@@ -145,7 +145,7 @@
         <div class="slide-notes">
           <div class="slide-head"><h2>6. Where the gain comes from</h2><span class="slide-time">~60 sec</span></div>
           <p>Breaking the score down by question category makes it clear what actually improved.</p>
-          <p>Almost the whole gain comes from stable facts. GRPO jumps 23.2 points to 91.7%, up from 68.4% for the brevity prompt, and that is the only category where GRPO separates from DPO. On changing facts, every trained model sits around 30 to 31%, only 4.1 points above the prompt and nearly 70 points below the oracle.</p>
+          <p>Almost the whole gain comes from stable facts. GRPO jumps 23.2 points to 91.7%, up from 68.4% for the concise prompt, and that is the only category where GRPO separates from DPO. On changing facts, GRPO and both DPO variants sit around 30 to 31% (4 to 5 points above the prompt, while RFT drops to 24.8%), still nearly 70 points below the oracle.</p>
           <p>At the same time, abstention gets worse for DPO and iterative DPO because they hold onto claims from the unreliable source. When the only claim came from that unreliable source, correct &ldquo;unknown&rdquo; replies drop from the high 60s down to the low 50s.</p>
           <p>Looking at token counts, GRPO writes about 238 raw tokens per session, basically the same as the untrained model at 240. So it did not learn to write shorter notes. It learned to put the useful facts earlier before the 160-token cutoff: 89 to 96% of the correct values it writes survive the cut, compared to 80% untrained.</p>
         </div>
@@ -160,7 +160,7 @@
         <div class="slide-notes">
           <div class="slide-head"><h2>7. Staleness rises with accuracy</h2><span class="slide-time">~45 sec</span></div>
           <p>Because training rewards packing more facts near the front of the memory, it also keeps more outdated facts.</p>
-          <p>The left panel shows how often a changing fact ends up stored with only an outdated value and no current value. On fresh episodes, GRPO sits at about 34 to 38% across seeds, above both the brevity prompt at 31 to 32% and the untrained model at 27%, with no overlap. Answers naming an outdated value, in the middle panel, move up the same way. Rejection-sampling fine-tuning improves neither accuracy nor staleness.</p>
+          <p>The left panel shows how often a changing fact ends up stored with only an outdated value and no current value. On fresh episodes, GRPO sits at about 34 to 38% across seeds, above both the concise prompt at 31 to 32% and the untrained model at 27%, with no overlap. Answers naming an outdated value, in the middle panel, move up the same way. Rejection-sampling fine-tuning improves neither accuracy nor staleness.</p>
           <p>The right panel tracks how often a late-arriving outdated claim overwrites a current value already in memory. GRPO seeds alone range from 12% to 46%, which is wider than the difference between algorithms. Plain exact-match reward just does not push overwrite behavior in a consistent direction.</p>
         </div>
       </section>
@@ -174,8 +174,8 @@
         <div class="slide-notes">
           <div class="slide-head"><h2>8. Testing six fixes for staleness</h2><span class="slide-time">~60 sec</span></div>
           <p>I tried six fixes on the same 1.7B GRPO setup, three seeds each.</p>
-          <p>First, I subtracted a penalty whenever the QA model gave an outdated answer, testing penalty weights of 0.25, 0.5, and 1.0, and I also tried giving 0.25 partial credit for answering &ldquo;unknown&rdquo; on conflicts. On the left plot, outdated answers drop from 35% down to 16% at penalty 1.0, only because &ldquo;unknown&rdquo; answers jump to 60.5%. On the right plot, when the QA model actually gives an answer instead of saying &ldquo;unknown,&rdquo; the chance that it picks the current value stays flat at 38 to 40% across all of these runs. The penalties made the model avoid answering rather than figure out which date was newer.</p>
-          <p>I also tried replacing free-text rewriting with explicit <code>SET</code>, <code>DEL</code>, and <code>NOTE</code> commands. Staleness actually got worse, rising from 36.5% to 40.5% on average, because RL learned to almost never call <code>DEL</code> (fewer than 0.1 deletes per session, down from 0.33 untrained) and just piled up <code>NOTE</code> lines.</p>
+          <p>First, I subtracted a penalty whenever the QA model gave an outdated answer, testing penalty weights of 0.25, 0.5, and 1.0, and I also tried giving 0.25 partial credit for answering &ldquo;unknown&rdquo; on conflicts. On the left plot, outdated answers drop from 35% down to 16% at penalty 1.0, only because &ldquo;unknown&rdquo; answers jump to 60.5%. On the right plot, when the QA model actually gives an answer instead of saying &ldquo;unknown,&rdquo; the chance that it picks the current value stays flat at 38 to 40% across all of these runs. The penalties made the model avoid answering rather than determine which date was newer.</p>
+          <p>I also tried replacing free-text rewriting with explicit <code>SET</code>, <code>DEL</code>, and <code>NOTE</code> commands. Staleness actually got worse, rising from 36.5% to 40.5% on average, because RL learned to almost never call <code>DEL</code> (fewer than 0.1 deletes per session, down from 0.33 untrained) and just accumulated <code>NOTE</code> lines.</p>
           <p>The one variant that did do its job was the repetition penalty at the bottom. It keeps 160-token exact match unchanged and fixes a looping bug we ran into when we increased the token limit.</p>
         </div>
       </section>
@@ -189,8 +189,8 @@
         <div class="slide-notes">
           <div class="slide-head"><h2>9. Relaxing the 160-token limit</h2><span class="slide-time">~45 sec</span></div>
           <p>To see how much of the gain came from the tight 160-token cap, I took the 160-token models and evaluated them at 512 and 1,024 tokens without retraining.</p>
-          <p>With extra room, the untrained model jumps 7 points and catches up to GRPO under both Qwen3-4B and Phi-3.5 (the gap is no longer significant). Its staleness rises into the trained range too, which confirms that staleness comes from keeping more of the stream. GRPO stays ahead of <code>fit_terse</code>, since <code>fit_terse</code> was prompted to stay short.</p>
-          <p>Opening up the limit also caught a bug in plain GRPO: at 1,024 tokens, two of the three seeds get stuck in repetition loops, with 66 to 80% duplicate lines (the third seed stays at 7.5%). That was invisible at 160 tokens because the cutoff chopped the loops off. With the 0.5 repetition penalty, duplicates stay under 4.3% across all three seeds at 1,024 tokens and exact match goes up to 47.2%.</p>
+          <p>With extra room, the untrained model gains 7 points and catches up to GRPO under both Qwen3-4B and Phi-3.5 (the gap is no longer significant). Its staleness rises into the trained range too, which confirms that staleness comes from keeping more of the stream. GRPO stays ahead of the concise prompt, since the concise prompt was instructed to stay short.</p>
+          <p>Opening up the limit also caught a bug in plain GRPO: at 1,024 tokens, two of the three seeds get stuck in repetition loops, with 66 to 80% duplicate lines (the third seed stays at 7.5%). That was invisible at 160 tokens because the cutoff truncated the loops. With the 0.5 repetition penalty, duplicates stay under 4.3% across all three seeds at 1,024 tokens and exact match goes up to 47.2%.</p>
         </div>
       </section>
 
@@ -203,9 +203,9 @@
         <div class="slide-notes">
           <div class="slide-head"><h2>10. Generalization inside the benchmark format</h2><span class="slide-time">~50 sec</span></div>
           <p>Inside this dated-statement format, GRPO holds up across a few different stress tests.</p>
-          <p>On the left, GRPO beats <code>fit_terse</code> under all four QA models: Qwen3-4B, Microsoft Phi-3.5-mini, Qwen3-32B, and Meta Llama-3.1-8B. Offline and iterative DPO lose significance on Phi-3.5, so GRPO is the most consistent across QA models.</p>
-          <p>On the right, I compared trained 1.7B GRPO against larger untrained Qwen3 models up to 8B using the same brevity prompt. Trained 1.7B beats prompted 8B overall by 4.9 points (43.4% vs. 38.5%) and essentially ties it on conflicts (30.4% vs. 30.7%).</p>
-          <p>Without retraining on longer episodes, GRPO also keeps about a 6-point lead over <code>fit_terse</code> on episodes of 8, 12, and 20 sessions, where longer episodes also pack in more changing facts (up to 48 in a 20-session run). At 20 sessions it even beats the oracle trimmed to 160 tokens (29.1% vs. 23.5%), because the oracle&rsquo;s full list overflows 160 tokens and loses later facts.</p>
+          <p>On the left, GRPO beats the concise prompt under all four QA models: Qwen3-4B, Microsoft Phi-3.5-mini, Qwen3-32B, and Meta Llama-3.1-8B. Offline and iterative DPO lose significance on Phi-3.5, so GRPO is the most consistent across QA models.</p>
+          <p>On the right, I compared trained 1.7B GRPO against larger untrained Qwen3 models up to 8B using the same concise prompt. Trained 1.7B beats prompted 8B overall by 4.9 points (43.4% vs. 38.5%) and essentially ties it on conflicts (30.4% vs. 30.7%).</p>
+          <p>Without retraining on longer episodes, GRPO also keeps about a 6-point lead over the concise prompt on episodes of 8, 12, and 20 sessions, where longer episodes also pack in more changing facts (up to 48 in a 20-session run). At 20 sessions it even beats the oracle trimmed to 160 tokens (29.1% vs. 23.5%), because the oracle&rsquo;s full list overflows 160 tokens and loses later facts.</p>
         </div>
       </section>
 
@@ -218,7 +218,7 @@
         <div class="slide-notes">
           <div class="slide-head"><h2>11. Zero-shot transfer to external benchmarks</h2><span class="slide-time">~45 sec</span></div>
           <p>Outside our synthetic format, the training gains disappear.</p>
-          <p>On FactConsolidation-6k, squeezing hundreds of facts into 160 tokens puts every model down near the no-memory floor. On LongMemEval-500, scored with the benchmark&rsquo;s official judge prompts on Qwen3-32B and double-checked on 60 blind manual examples with 60 out of 60 agreement, GRPO sits at 14.3% versus 13.9% for <code>fit_terse</code>, far below 45.8% with full context. On LoCoMo across 1,986 questions, every 160-token memory actually hurts basic single-fact questions from the chat compared to having no memory; DPO&rsquo;s small overall bump comes only from saying &ldquo;unknown&rdquo; on unanswerable trick questions.</p>
+          <p>On FactConsolidation-6k, squeezing hundreds of facts into 160 tokens puts every model down near the no-memory floor. On LongMemEval-500, scored with the benchmark&rsquo;s official judge prompts on Qwen3-32B and double-checked on 60 blind manual examples with 60 out of 60 agreement, GRPO sits at 14.3% versus 13.9% for the concise prompt, far below 45.8% with full context. On LoCoMo across 1,986 questions, every 160-token memory actually hurts basic single-fact questions from the chat compared to having no memory; DPO&rsquo;s small overall gain comes only from saying &ldquo;unknown&rdquo; on unanswerable adversarial questions.</p>
           <p>On MemPoison, there is one reassuring finding: even though trained models kept repeating claims from the unreliable source on our benchmark, they do not adopt injected false updates any more often than prompted baselines.</p>
         </div>
       </section>
@@ -232,7 +232,7 @@
         <div class="slide-notes">
           <div class="slide-head"><h2>12. Code, known issues, and compute</h2><span class="slide-time">~45 sec</span></div>
           <p>All code is on GitHub: the episode generator with fixed data splits and leakage checks, a TRL-compatible reward interface, training scripts for all four algorithms plus the edit and reward variants, and scripts that reproduce every bootstrap interval in the report.</p>
-          <p>Everything took 212.1 RTX 3090 GPU-hours across 127 jobs on one local machine with two 24 GB GPUs. A few caveats are worth flagging. First, greedy decoding with LoRA in vLLM can vary by up to one percentage point across runs, so we ran every baseline three times and verified that re-scoring identical saved memories flips zero of 256 answers. Second, Phi-3.5&rsquo;s answer lists fail to parse on 14 to 19% of our benchmark episodes, so every Phi comparison only uses episodes that parsed across all compared methods. Finally, a minor alias bug maps &ldquo;NA&rdquo; for North America to &ldquo;unknown,&rdquo; affecting at most 0.13 percentage points equally across all methods.</p>
+          <p>Everything took 212.1 RTX 3090 GPU-hours across 127 jobs on one local machine with two 24 GB GPUs. A few known issues are worth flagging. First, greedy decoding with LoRA in vLLM can vary by up to one percentage point across runs, so we ran every baseline three times and verified that re-scoring identical saved memories flips zero of 256 answers. Second, Phi-3.5&rsquo;s answer lists fail to parse on 14 to 19% of our benchmark episodes, so every Phi comparison only uses pairwise parsed episodes. Finally, a minor alias bug maps &ldquo;NA&rdquo; for North America to &ldquo;unknown,&rdquo; affecting at most 0.13 percentage points equally across all methods.</p>
         </div>
       </section>
 
@@ -261,7 +261,7 @@
         </div>
         <div class="qa-item">
           <h3>Why did <code>SET/DEL/NOTE</code> fail?</h3>
-          <p>RL learned that appending <code>NOTE</code> lines was safer than calling <code>DEL</code>, so <code>DEL</code> dropped to 0.02 to 0.09 calls per session (down from 0.33 untrained) and old entries piled up.</p>
+          <p>RL learned that appending <code>NOTE</code> lines was safer than calling <code>DEL</code>, so <code>DEL</code> dropped to 0.02 to 0.09 calls per session (down from 0.33 untrained) and old entries accumulated.</p>
         </div>
         <div class="qa-item">
           <h3>Why did LongMemEval stay around 14%?</h3>
