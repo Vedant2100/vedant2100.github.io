@@ -72,7 +72,7 @@
       <p>where \(\hat{y}_{i,q}\) is the fixed QA model&rsquo;s reply, \(\operatorname{norm}(\cdot)\) normalizes case and punctuation, and \(\mathcal{A}(y_{i,q})\) is the set of valid aliases for the current target answer \(y_{i,q}\) (so \(\text{EM} \in [0, 1]\)). For scale, answering with no memory scores 0.127 (~1.0 of 8 questions right, mostly from saying &ldquo;unknown&rdquo; on the abstain question), while a perfect oracle memory holding every true current fact scores 0.980 (~7.8 of 8). Thus 0.383 is ~3.1 of 8 questions right, and 0.434 is ~3.5 of 8.</p>
 
       <figure class="figure">
-        <img src="figures/pipeline_example.svg?v=3" alt="Worked example of a changing fact across Session 1 and Session 2, comparing the 160-token free-text 1.7B writer against the JSON extraction plus Python rules pipeline." />
+        <img src="figures/pipeline_example.svg?v=4" alt="Worked example of a changing fact across Session 1 and Session 2, comparing the 160-token free-text 1.7B writer against the JSON extraction plus Python rules pipeline." />
       </figure>
       <p class="fig-caption"><strong>Figure 1.</strong> How one changing fact moves through both setups. Across Sessions 1 and 2, an older report arrives after the current one under an alias. Below, the free-text 1.7B writer (<a href="#prompt-example">full prompt</a>) is compared against a pipeline that extracts JSON records and resolves dates in Python, using exact match on 300 held-out episodes.</p>
 
@@ -117,7 +117,7 @@
       </dl>
 
       <figure class="figure">
-        <img src="figures/task_loop.png" alt="Task and reward loop diagram showing multi-session stream, Qwen3-1.7B memory manager with 160-token truncation, fixed Qwen3-4B QA model answering 8 questions, and LoRA policy update." />
+        <img src="figures/task_loop.png?v=4" alt="Task and reward loop diagram showing multi-session stream, Qwen3-1.7B memory manager with 160-token truncation, fixed Qwen3-4B QA model answering 8 questions, and LoRA policy update." />
       </figure>
       <p class="fig-caption"><strong>Figure 2.</strong> The multi-session loop. After each session, the 1.7B model rewrites its notes under a 160-token cutoff and the earlier session is discarded. At the end, the fixed 4B QA model answers eight questions from those notes alone, and its score is the training reward.</p>
 
@@ -385,7 +385,7 @@ Write the full revised memory now, and nothing else.</div>
       <p>To test whether changing the reward formula or using structured edit commands can fix staleness, we ran five modified rewards plus structured <code>SET/DEL/NOTE</code> edits (six changes in total) on the same 1.7B GRPO setup across three seeds each:</p>
 
       <figure class="figure">
-        <img src="figures/reward_variants.svg" alt="Plain GRPO and five modified rewards showing outdated answers vs unknown answers on the left, and flat 38-40% current share among non-unknown conflicts on the right." />
+        <img src="figures/reward_variants.svg?v=4" alt="Plain GRPO and five modified rewards showing outdated answers vs unknown answers on the left, and flat 38-40% current share among non-unknown conflicts on the right." />
       </figure>
       <p class="fig-caption"><strong>Figure 6.</strong> Conflict questions across plain GRPO and five modified rewards (3-seed averages). Penalizing outdated answers or crediting &ldquo;unknown&rdquo; lowers outdated replies only by making the QA model say &ldquo;unknown&rdquo; more often; among non-&ldquo;unknown&rdquo; conflict answers, accuracy stays at 0.38&ndash;0.40.</p>
 
@@ -479,7 +479,7 @@ Write the full revised memory now, and nothing else.</div>
       <h3 id="inside-setting">6.1 Held-out QA models, scale, and stream length</h3>
 
       <figure class="figure">
-        <img src="figures/readers_and_size.svg" alt="Left: GRPO, offline DPO, and iterative DPO gains over the concise prompt across four QA models from three model families. Right: Untrained Qwen3 models from 0.6B to 8B using the concise prompt compared against trained 1.7B GRPO." />
+        <img src="figures/readers_and_size.svg?v=4" alt="Left: GRPO, offline DPO, and iterative DPO gains over the concise prompt across four QA models from three model families. Right: Untrained Qwen3 models from 0.6B to 8B using the concise prompt compared against trained 1.7B GRPO." />
       </figure>
       <p class="fig-caption"><strong>Figure 8.</strong> How well the models hold up inside this format: difference over the concise prompt across four QA models (Qwen3-4B, Phi-3.5-mini, Qwen3-32B-AWQ, and Llama-3.1-8B) alongside untrained Qwen3 models up to 8B prompted the same way.</p>
 
@@ -492,7 +492,7 @@ Write the full revised memory now, and nothing else.</div>
       <h3 id="external">6.2 External benchmarks without retraining</h3>
 
       <figure class="figure">
-        <img src="figures/transfer_benchmarks.svg" alt="Testing on FactConsolidation-6k, LongMemEval-500, and LoCoMo without retraining, showing trained models matching or failing to beat the concise prompt while far below full context." />
+        <img src="figures/transfer_benchmarks.svg?v=4" alt="Testing on FactConsolidation-6k, LongMemEval-500, and LoCoMo without retraining, showing trained models matching or failing to beat the concise prompt while far below full context." />
       </figure>
       <p class="fig-caption"><strong>Figure 9.</strong> Zero-shot scores on FactConsolidation, LongMemEval, and LoCoMo using the fixed Qwen3-4B QA model and a 160-token memory (the dashed line marks answering with no memory).</p>
 
