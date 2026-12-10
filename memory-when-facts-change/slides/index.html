@@ -87,12 +87,12 @@
 
       <section class="slide-row" id="slide-02" data-index="1">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-02.png?v=14" data-label="Slide 02 / 16: Why LLM agent memory goes stale">
-            <img src="img/slide-02.png?v=14" alt="Slide 2: Why LLM Agent Memory Goes Stale" width="1512" height="851" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-02.png?v=20" data-label="Slide 02 / 16: Why LLM agent memory becomes outdated">
+            <img src="img/slide-02.png?v=20" alt="Slide 2: Why LLM Agent Memory Becomes Outdated" width="1512" height="851" />
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>2. Why LLM agent memory goes stale</h2><span class="slide-time">~1:00</span></div>
+          <div class="slide-head"><h2>2. Why LLM agent memory becomes outdated</h2><span class="slide-time">~1:00</span></div>
           <p>Here&rsquo;s a concrete case. A personal assistant syncs your chats and emails for months. In January you tell it to book travel on your Chase card. In March you cancel Chase and switch to Amex. In April it pulls in an old flight receipt that mentions Chase. Should it switch your card back to Chase? Obviously not. But the receipt arrived last, so a naive note-taker will do exactly that. Now scale that to thousands of messages, sources that disagree, and a tight memory limit.</p>
           <p>Today most systems handle memory without any training. MemGPT, now Letta, has a general-purpose model edit its own memory through prompts. Harnesses like Claude Code and Letta Code add skill learning and &ldquo;sleep-time compute,&rdquo; where the agent reorganizes its memory offline between tasks. There are also tricks for extending a single task, like long context windows and self-compaction, but those don&rsquo;t carry learning from one session to the next.</p>
           <p>Letta&rsquo;s recent blog points out the weakness: when general-purpose models write memory, it rots over time, and repeated rewrites make it generic and lossy. Their proposal is dedicated memory models trained with RL, where the reward comes from how well the agent does later using that memory. MemAgent and Memory-R1 are early versions of this.</p>
@@ -176,12 +176,12 @@
 
       <section class="slide-row" id="slide-08" data-index="7">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-08.png?v=19" data-label="Slide 08 / 16: Staleness rises with accuracy">
-            <img src="img/slide-08.png?v=19" alt="Slide 8: Higher Accuracy Comes With More Stale Memory" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-08.png?v=20" data-label="Slide 08 / 16: Outdated memory rises with accuracy">
+            <img src="img/slide-08.png?v=20" alt="Slide 8: Higher Accuracy Comes With More Outdated Memory" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>8. Staleness rises with accuracy</h2><span class="slide-time">~0:45</span></div>
+          <div class="slide-head"><h2>8. Outdated memory rises with accuracy</h2><span class="slide-time">~0:45</span></div>
           <p>And that leads to a counterintuitive plot twist: as accuracy goes up, the memories actually get more stale.</p>
           <p>Let&rsquo;s make &ldquo;stale-only&rdquo; concrete using our Chase and Amex example. A memory is stale-only on a fact if it holds onto the canceled Chase card while Amex is missing. On the left panel, every method that improves accuracy also pushes stale-only facts higher. On fresh test episodes, GRPO is stale-only on 34 to 38% of changing facts, above both the concise prompt at 31 to 32% and the untrained model at 27%, with zero seed overlap. And in the middle panel, the reader outputs outdated answers more often too.</p>
           <p>Why would RL make staleness worse? Because our reward only scores exact match at the end. Telling the reader an outdated value scores zero, and having no answer at all also scores zero. So from the policy&rsquo;s point of view, there is no extra penalty for keeping an old value, only upside for losing fewer facts overall.</p>
@@ -190,8 +190,8 @@
 
       <section class="slide-row" id="slide-09" data-index="8">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-09.png?v=19" data-label="Slide 09 / 16: Can reward shaping fix it?">
-            <img src="img/slide-09.png?v=19" alt="Slide 9: Can Reward Shaping Fix It? Penalties Just Make the Model Abstain" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-09.png?v=20" data-label="Slide 09 / 16: Can reward shaping fix it?">
+            <img src="img/slide-09.png?v=20" alt="Slide 9: Can Reward Shaping Fix It? Penalties Just Make the Model Abstain" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
@@ -205,8 +205,8 @@
 
       <section class="slide-row" id="slide-10" data-index="9">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-10.png?v=19" data-label="Slide 10 / 16: Sanity check: relaxing the memory cap">
-            <img src="img/slide-10.png?v=19" alt="Slide 10: Sanity Check: Relaxing the Memory Cap Closes the Gap" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-10.png?v=20" data-label="Slide 10 / 16: Sanity check: relaxing the memory cap">
+            <img src="img/slide-10.png?v=20" alt="Slide 10: Sanity Check: Relaxing the Memory Cap Closes the Gap" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
@@ -260,8 +260,8 @@
 
       <section class="slide-row" id="slide-14" data-index="13">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-14.png?v=19" data-label="Slide 14 / 16: Takeaways">
-            <img src="img/slide-14.png?v=19" alt="Slide 14: Takeaways: Remembering More != Remembering Right" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-14.png?v=20" data-label="Slide 14 / 16: Takeaways">
+            <img src="img/slide-14.png?v=20" alt="Slide 14: Takeaways: Remembering More != Remembering Right" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
