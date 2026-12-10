@@ -85,8 +85,8 @@
 
       <section class="slide-row" id="slide-02" data-index="1">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-02.png?v=9" data-label="Slide 02 / 14: Why LLM agent memory goes stale">
-            <img src="img/slide-02.png?v=9" alt="Slide 2: Why LLM Agent Memory Goes Stale" width="1512" height="851" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-02.png?v=10" data-label="Slide 02 / 14: Why LLM agent memory goes stale">
+            <img src="img/slide-02.png?v=10" alt="Slide 2: Why LLM Agent Memory Goes Stale" width="1512" height="851" />
           </button>
         </div>
         <div class="slide-notes">
@@ -115,13 +115,13 @@
 
       <section class="slide-row" id="slide-04" data-index="3">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-04.png?v=9" data-label="Slide 04 / 14: Environment and reward loop">
-            <img src="img/slide-04.png?v=9" alt="Slide 4: Environment and Reward Loop" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-04.png?v=10" data-label="Slide 04 / 14: Environment and reward loop">
+            <img src="img/slide-04.png?v=10" alt="Slide 4: Environment and Reward Loop" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
           <div class="slide-head"><h2>4. Environment and reward loop</h2><span class="slide-time">~0:45</span></div>
-          <p>Now let&rsquo;s put that dataset into a learning loop. We use two separate language models: a small 1.7-billion-parameter memory writer that we train with LoRA, and a separate, fixed 4-billion-parameter QA reader whose weights never change.</p>
+          <p>Now let&rsquo;s put that dataset into a learning loop. We use two separate language models shown in the diagram: a small 1.7-billion-parameter memory manager that we train with LoRA, which I&rsquo;ll refer to as the writer from here on, and a separate, fixed 4-billion-parameter QA model whose weights never change, which I&rsquo;ll call the reader.</p>
           <p>After each session, the writer reads its previous memory plus the new session and rewrites its notes in plain text. Then we hard-truncate those notes at 160 tokens and throw the original session away. One quick clarification: 160 tokens is the persistent memory cap, not the model&rsquo;s context window. Whatever doesn&rsquo;t fit in those 160 tokens is gone forever.</p>
           <p>After the final session, the fixed 4B reader gets only that 160-token memory and answers the eight questions. The fraction it gets right, exact match, is the episode reward. Why keep the reader fixed? Because if we trained the reader too, the system could cheat by getting better at answering questions. Keeping the reader fixed forces every single point of improvement to come from writing better memory. In RL terms, this is a small POMDP: past sessions are hidden state, rewriting memory is the action, and QA accuracy is a delayed terminal reward.</p>
         </div>
