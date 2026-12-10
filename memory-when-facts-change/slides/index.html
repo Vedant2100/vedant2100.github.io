@@ -226,7 +226,7 @@
         <div class="slide-notes">
           <div class="slide-head"><h2>11. Generalization inside our format</h2><span class="slide-time">~0:40</span></div>
           <p>Before testing outside our benchmark, I ran three stress tests inside the same format to check whether GRPO&rsquo;s gain was just overfitting to one setup.</p>
-          <p>First, on the left, I swapped out the 4B training reader for three completely unseen QA models: Phi-3.5, Qwen3-32B, and Llama-3.1-8B. GRPO keeps a clean +4.4 to +6.4 point lead across all four readers, while both DPO variants lose significance on Phi-3.5. Second, on the right, I compared trained 1.7B GRPO against much larger untrained Qwen3 models using the concise prompt. Trained 1.7B beats prompted 8B overall by almost 5 points, and matches 8B on conflicts. Third, even though it was only trained on two-session episodes, it keeps a +6.5-point lead over the untrained model (and +4 points over the concise prompt) all the way out to 20-session streams.</p>
+          <p>First, on the left, I swapped out the 4B training reader for three completely unseen QA models: Phi-3.5, Qwen3-32B, and Llama-3.1-8B. GRPO keeps a clean +4.4 to +6.4 point lead across all four readers, while both DPO variants lose significance on Phi-3.5. Second, on the right, I compared trained 1.7B GRPO against much larger untrained Qwen3 models using the concise prompt. Trained 1.7B beats prompted 8B overall by almost 5 points, and matches 8B on conflicts. Third, even though it was only trained on two-session episodes, it keeps a +6.5-point lead over the concise prompt (29.1% vs. 22.6%) all the way out to 20-session streams.</p>
           <p>So inside this dated-statement format, the learned policy is genuinely robust.</p>
         </div>
       </section>
@@ -276,8 +276,8 @@
 
       <section class="slide-row" id="slide-15" data-index="14">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-15.png?v=16" data-label="Slide 15 / 16: References">
-            <img src="img/slide-15.png?v=16" alt="Slide 15: References" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-15.png?v=17" data-label="Slide 15 / 16: References">
+            <img src="img/slide-15.png?v=17" alt="Slide 15: References" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
