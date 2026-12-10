@@ -74,8 +74,8 @@
 
       <section class="slide-row" id="slide-01" data-index="0">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-01.png?v=9" data-label="Slide 01 / 16: Title">
-            <img src="img/slide-01.png?v=9" alt="Slide 1: Training a Small Model to Maintain Agent Memory When Facts Change" width="1512" height="851" fetchpriority="high" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-01.png?v=19" data-label="Slide 01 / 16: Title">
+            <img src="img/slide-01.png?v=19" alt="Slide 1: Training a Small Model to Maintain Agent Memory When Facts Change" width="1512" height="851" fetchpriority="high" />
           </button>
         </div>
         <div class="slide-notes">
@@ -117,8 +117,8 @@
 
       <section class="slide-row" id="slide-04" data-index="3">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-04.png?v=14" data-label="Slide 04 / 16: Environment and reward loop">
-            <img src="img/slide-04.png?v=14" alt="Slide 4: Environment and Reward Loop" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-04.png?v=19" data-label="Slide 04 / 16: Environment and reward loop">
+            <img src="img/slide-04.png?v=19" alt="Slide 4: Environment and Reward Loop" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
@@ -131,8 +131,8 @@
 
       <section class="slide-row" id="slide-05" data-index="4">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-05.png?v=12" data-label="Slide 05 / 16: Why these four methods?">
-            <img src="img/slide-05.png?v=12" alt="Slide 5: Why These Four Methods? An RL Ablation Ladder" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-05.png?v=19" data-label="Slide 05 / 16: Why these four methods?">
+            <img src="img/slide-05.png?v=19" alt="Slide 5: Why These Four Methods? An RL Ablation Ladder" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
@@ -145,8 +145,8 @@
 
       <section class="slide-row" id="slide-06" data-index="5">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-06.png?v=18" data-label="Slide 06 / 16: Main result">
-            <img src="img/slide-06.png?v=18" alt="Slide 6: Main Result: Training Adds +3 to +5 Points" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-06.png?v=19" data-label="Slide 06 / 16: Main result">
+            <img src="img/slide-06.png?v=19" alt="Slide 6: Main Result: Training Adds +3 to +5 Points" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
@@ -161,8 +161,8 @@
 
       <section class="slide-row" id="slide-07" data-index="6">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-07.png?v=12" data-label="Slide 07 / 16: What did the model learn?">
-            <img src="img/slide-07.png?v=12" alt="Slide 7: What Did the Model Learn? Retention, Not Conflict Resolution" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-07.png?v=19" data-label="Slide 07 / 16: What did the model learn?">
+            <img src="img/slide-07.png?v=19" alt="Slide 7: What Did the Model Learn? Retention, Not Conflict Resolution" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
@@ -176,12 +176,12 @@
 
       <section class="slide-row" id="slide-08" data-index="7">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-08.png?v=12" data-label="Slide 08 / 16: The plot twist: staleness rises">
-            <img src="img/slide-08.png?v=12" alt="Slide 8: The Plot Twist: Higher Accuracy Comes With More Stale Memory" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-08.png?v=19" data-label="Slide 08 / 16: Staleness rises with accuracy">
+            <img src="img/slide-08.png?v=19" alt="Slide 8: Higher Accuracy Comes With More Stale Memory" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>8. The plot twist: staleness rises</h2><span class="slide-time">~0:45</span></div>
+          <div class="slide-head"><h2>8. Staleness rises with accuracy</h2><span class="slide-time">~0:45</span></div>
           <p>And that leads to a counterintuitive plot twist: as accuracy goes up, the memories actually get more stale.</p>
           <p>Let&rsquo;s make &ldquo;stale-only&rdquo; concrete using our Chase and Amex example. A memory is stale-only on a fact if it holds onto the canceled Chase card while Amex is missing. On the left panel, every method that improves accuracy also pushes stale-only facts higher. On fresh test episodes, GRPO is stale-only on 34 to 38% of changing facts, above both the concise prompt at 31 to 32% and the untrained model at 27%, with zero seed overlap. And in the middle panel, the reader outputs outdated answers more often too.</p>
           <p>Why would RL make staleness worse? Because our reward only scores exact match at the end. Telling the reader an outdated value scores zero, and having no answer at all also scores zero. So from the policy&rsquo;s point of view, there is no extra penalty for keeping an old value, only upside for losing fewer facts overall.</p>
@@ -190,8 +190,8 @@
 
       <section class="slide-row" id="slide-09" data-index="8">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-09.png?v=18" data-label="Slide 09 / 16: Can reward shaping fix it?">
-            <img src="img/slide-09.png?v=18" alt="Slide 9: Can Reward Shaping Fix It? No: Penalties Buy Abstention" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-09.png?v=19" data-label="Slide 09 / 16: Can reward shaping fix it?">
+            <img src="img/slide-09.png?v=19" alt="Slide 9: Can Reward Shaping Fix It? Penalties Just Make the Model Abstain" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
@@ -205,8 +205,8 @@
 
       <section class="slide-row" id="slide-10" data-index="9">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-10.png?v=12" data-label="Slide 10 / 16: Sanity check: relaxing the memory cap">
-            <img src="img/slide-10.png?v=12" alt="Slide 10: Sanity Check: Relaxing the Memory Cap Closes the Gap" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-10.png?v=19" data-label="Slide 10 / 16: Sanity check: relaxing the memory cap">
+            <img src="img/slide-10.png?v=19" alt="Slide 10: Sanity Check: Relaxing the Memory Cap Closes the Gap" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
@@ -247,12 +247,12 @@
 
       <section class="slide-row" id="slide-13" data-index="12">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-13.png?v=16" data-label="Slide 13 / 16: Code status, known issues, and compute">
-            <img src="img/slide-13.png?v=16" alt="Slide 13: Code Status, Known Issues, and Compute" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-13.png?v=19" data-label="Slide 13 / 16: Code status, limitations, and compute">
+            <img src="img/slide-13.png?v=19" alt="Slide 13: Code Status, Limitations, and Compute" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
-          <div class="slide-head"><h2>13. Code status, known issues, and compute</h2><span class="slide-time">~0:25</span></div>
+          <div class="slide-head"><h2>13. Code status, limitations, and compute</h2><span class="slide-time">~0:25</span></div>
           <p>Briefly on engineering and reproducibility. Everything behind these charts is public: the episode generator, a Hugging Face TRL-compatible reward wrapper, all training and reward-variant scripts, and the bootstrap analysis on GitHub, plus the generated dataset splits on Hugging Face (raw checkpoints and outputs are omitted).</p>
           <p>All 127 runs totaled 212 GPU-hours on a single two-GPU RTX 3090 machine. Two known engineering issues are documented and controlled for: minor vLLM greedy decoding noise with LoRA (handled via 3-run baselines and saved-memory re-scoring) and Phi-3.5 list-parse failures on 14 to 19% of episodes (handled using pairwise parsed episodes).</p>
         </div>
@@ -260,8 +260,8 @@
 
       <section class="slide-row" id="slide-14" data-index="13">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-14.png?v=12" data-label="Slide 14 / 16: Takeaways">
-            <img src="img/slide-14.png?v=12" alt="Slide 14: Takeaways: Remembering More != Remembering Right" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-14.png?v=19" data-label="Slide 14 / 16: Takeaways">
+            <img src="img/slide-14.png?v=19" alt="Slide 14: Takeaways: Remembering More != Remembering Right" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
@@ -288,8 +288,8 @@
 
       <section class="slide-row" id="slide-16" data-index="15">
         <div class="slide-visual">
-          <button type="button" class="slide-img-btn" data-src="img/slide-16.png?v=16" data-label="Slide 16 / 16: Thank you">
-            <img src="img/slide-16.png?v=16" alt="Slide 16: Thank You / Questions?" width="1512" height="851" loading="lazy" />
+          <button type="button" class="slide-img-btn" data-src="img/slide-16.png?v=19" data-label="Slide 16 / 16: Thank you">
+            <img src="img/slide-16.png?v=19" alt="Slide 16: Thank You / Questions?" width="1512" height="851" loading="lazy" />
           </button>
         </div>
         <div class="slide-notes">
