@@ -97,7 +97,6 @@ redirect_from:
   <h2 id="projects-heading">Other projects</h2>
   <ul class="index">
     <li><a href="https://github.com/Vedant2100/stepwise">Stepwise</a> <span>Learn by doing: plans steps toward a goal, gives each the workspace that fits it, and grades every step of your attempt instead of giving the answer (<a href="https://trystepwise.vercel.app">try it</a>).</span></li>
-    <li><a href="https://github.com/Vedant2100/trustval">TrustVal</a> <span>What agents do when a tool call fails ambiguously, like a payment that commits but times out; Claude and GPT models sometimes retried blindly and created duplicates.</span></li>
   </ul>
   <details class="more">
     <summary>More</summary>
