@@ -18,7 +18,6 @@
 ## Other projects
 
 - [Stepwise](https://github.com/Vedant2100/stepwise): learn by doing; plans steps toward a goal and grades every step of the learner's attempt.
-- [TrustVal](https://github.com/Vedant2100/trustval): how agents handle ambiguous tool failures, such as a payment that commits but times out.
 - [Provenance Bias](https://github.com/Vedant2100/provenance-bias): whether agents treat a verified signature as proof that a claim is true.
 
 ## Links
